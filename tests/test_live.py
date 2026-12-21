@@ -112,6 +112,7 @@ def main():
         pj = download(pg, "#btnDownload")
         size, fmt, mode = img_info(pj)
         chk.ok("live JPG download is 1024×768 JPEG RGB", size == (1024, 768) and fmt == "JPEG" and mode == "RGB", f"{pj.name} {size} {fmt} {mode}")
+        pg.select_option("#formatSel", "png")
 
         # transparent PNG on live
         reset_to_idle(pg)
