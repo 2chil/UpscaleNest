@@ -17,9 +17,9 @@ DL = SHOTS / "downloads"
 SHOTS.mkdir(parents=True, exist_ok=True)
 DL.mkdir(parents=True, exist_ok=True)
 
-PROD_URL = "https://2chil.github.io/UpscaleNest/"
+PROD_URL = "https://runlocaltools.com/UpscaleNest/"
 ALLOWED_LOCAL_HOSTS = {"127.0.0.1", "localhost", "cdn.jsdelivr.net"}
-ALLOWED_LIVE_HOSTS = {"2chil.github.io", "cdn.jsdelivr.net"}
+ALLOWED_LIVE_HOSTS = {"runlocaltools.com", "cdn.jsdelivr.net"}
 
 
 class Check:

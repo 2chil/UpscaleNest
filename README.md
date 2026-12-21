@@ -1,6 +1,6 @@
 # UpscaleNest — free local AI image upscaler
 
-**Live:** https://2chil.github.io/UpscaleNest/
+**Live:** https://runlocaltools.com/UpscaleNest/
 
 UpscaleNest upscales PNG, JPG and WebP images by **2× or 4×** with the Real-ESRGAN
 `general-x4v3` super-resolution model — **100 % inside the browser**. No upload, no sign-up,
@@ -71,7 +71,7 @@ WebGPU attempt even on software adapters. Language: `?lang=ko|ja|es|de|en`.
 cd site
 # local E2E (headless Chromium; real model inference + downloads)
 LD_LIBRARY_PATH=/workspace/.tmp/sysroot/usr/lib/x86_64-linux-gnu python3 tests/e2e.py
-# live E2E against https://2chil.github.io/UpscaleNest/
+# live E2E against https://runlocaltools.com/UpscaleNest/
 LD_LIBRARY_PATH=/workspace/.tmp/sysroot/usr/lib/x86_64-linux-gnu python3 tests/test_live.py
 ```
 

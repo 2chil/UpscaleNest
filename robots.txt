@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://2chil.github.io/UpscaleNest/sitemap.xml
+Sitemap: https://runlocaltools.com/UpscaleNest/sitemap.xml
