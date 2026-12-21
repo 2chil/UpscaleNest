@@ -659,6 +659,11 @@ table.compare-table { width: 100%; border-collapse: collapse; font-size: 0.9rem;
 .footer-cols { display: flex; flex-wrap: wrap; gap: 44px; }
 .footer-col h4 { margin: 0 0 10px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .footer-col a { display: block; color: var(--text-2); font-size: 0.9rem; padding: 3px 0; }
+.footer-col-rlt { max-width: 280px; }
+.footer-family { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 18px; font-size: 0.85rem; }
+.footer-family-title { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 4px; }
+.footer-family a { color: var(--text-2); }
+.footer-family a:hover { color: var(--text); }
 .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.8rem; }
 
 .toast {

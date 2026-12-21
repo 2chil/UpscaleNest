@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://runlocaltools.com/UpscaleNest/sitemap.xml
+Sitemap: https://upscalenest.runlocaltools.com/sitemap.xml

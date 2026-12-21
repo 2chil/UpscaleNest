@@ -452,7 +452,7 @@ def main():
             chk.ok(f"{path_} loads with title + h1", pg.title() == title and h1_part in pg.inner_text("h1"),
                    f"{pg.title()} / {pg.inner_text('h1')[:40]}")
             chk.ok(f"{path_} has canonical + meta description",
-                   pg.get_attribute('link[rel="canonical"]', "href") == f"https://runlocaltools.com/UpscaleNest/{path_}"
+                   pg.get_attribute('link[rel="canonical"]', "href") == f"https://upscalenest.runlocaltools.com/{path_}"
                    and len(pg.get_attribute('meta[name="description"]', "content") or "") > 50)
             chk.ok(f"{path_} footer/nav present", pg.eval_on_selector_all(".site-nav a", "e => e.length") >= 4
                    and "Your images never leave your device." in pg.inner_text("footer"))
@@ -476,12 +476,12 @@ def main():
         r = pg.request.get(f"{base}/robots.txt")
         rt = r.text()
         chk.ok("robots.txt allows all and points at the sitemap",
-               r.status == 200 and "Allow: /" in rt and "https://runlocaltools.com/UpscaleNest/sitemap.xml" in rt)
+               r.status == 200 and "Allow: /" in rt and "https://upscalenest.runlocaltools.com/sitemap.xml" in rt)
         r = pg.request.get(f"{base}/sitemap.xml")
         locs = [e.text for e in ET.fromstring(r.text()).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
         chk.ok("sitemap.xml lists the 4 public pages",
-               locs == ["https://runlocaltools.com/UpscaleNest/", "https://runlocaltools.com/UpscaleNest/faq.html",
-                        "https://runlocaltools.com/UpscaleNest/about.html", "https://runlocaltools.com/UpscaleNest/privacy.html"], str(locs))
+               locs == ["https://upscalenest.runlocaltools.com/", "https://upscalenest.runlocaltools.com/faq.html",
+                        "https://upscalenest.runlocaltools.com/about.html", "https://upscalenest.runlocaltools.com/privacy.html"], str(locs))
         lic = pg.request.get(f"{base}/THIRD_PARTY_LICENSES.md").text()
         chk.ok("THIRD_PARTY_LICENSES.md has BSD-3, MIT, checksums and links",
                "BSD 3-Clause" in lic and "MIT License" in lic and "19e86172c2f4345a40ac5b3467bcaa6702623d24f3defdf9feceb7a070f28288" in lic

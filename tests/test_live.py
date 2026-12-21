@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UpscaleNest — LIVE end-to-end test against https://runlocaltools.com/UpscaleNest/
+"""UpscaleNest — LIVE end-to-end test against https://upscalenest.runlocaltools.com/
 
 Runs the real model in headless Chromium on the deployed GitHub Pages site and verifies
 real 2×/4× upscales, downloads, language switching, static pages, zero uploads and
@@ -156,7 +156,7 @@ def main():
         chk.ok("live robots.txt -> 200 + sitemap URL", r.status == 200 and (BASE + "sitemap.xml") in r.text())
         r = pg.request.get(BASE + "sitemap.xml")
         locs = [e.text for e in ET.fromstring(r.text()).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-        chk.ok("live sitemap.xml has 4 URLs on runlocaltools.com/UpscaleNest/", len(locs) == 4 and all(u.startswith(BASE) for u in locs), str(locs))
+        chk.ok("live sitemap.xml has 4 URLs on upscalenest.runlocaltools.com/", len(locs) == 4 and all(u.startswith(BASE) for u in locs), str(locs))
         r = pg.request.get(BASE + "THIRD_PARTY_LICENSES.md")
         chk.ok("live THIRD_PARTY_LICENSES.md available", r.status == 200 and "BSD 3-Clause" in r.text())
         r = pg.request.get(BASE + "no-such-page-xyz.html")
@@ -171,7 +171,7 @@ def main():
         chk.section("4. Live network/storage/console audit")
         aud.report(chk, "live session")
         http_hosts = sorted({u.split("/")[2].split(":")[0] for m, u in aud.requests if u.startswith("http")})
-        chk.ok("live requests only to runlocaltools.com + cdn.jsdelivr.net", set(http_hosts) <= {"runlocaltools.com", "cdn.jsdelivr.net"}, str(http_hosts))
+        chk.ok("live requests only to upscalenest.runlocaltools.com + cdn.jsdelivr.net", set(http_hosts) <= {"upscalenest.runlocaltools.com", "cdn.jsdelivr.net"}, str(http_hosts))
         chk.ok("live: every request is GET (zero uploads)", {m for m, u in aud.requests} == {"GET"},
                str({m for m, u in aud.requests}))
         ext = sorted({u for m, u in aud.requests if u.startswith("https://cdn.jsdelivr.net")})
@@ -179,7 +179,7 @@ def main():
         st = pg.evaluate("""async () => ({ cookies: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) })""")
         chk.ok("live: no cookies, localStorage only language key", st["cookies"] == "" and set(st["ls"]) <= {"upscalenest_lang", "upscalenest_lang"} and st["ss"] == [], str(st))
         cache_keys = pg.evaluate("""async () => { const c = await caches.open('upscalenest-models-v1'); return (await c.keys()).map(r => r.url); }""")
-        chk.ok("live: model cached from runlocaltools.com", any("runlocaltools.com/UpscaleNest/assets/models/realesr-general-x4v3-fp32.onnx" in u for u in cache_keys), str(cache_keys))
+        chk.ok("live: model cached from upscalenest.runlocaltools.com", any("upscalenest.runlocaltools.com/assets/models/realesr-general-x4v3-fp32.onnx" in u for u in cache_keys), str(cache_keys))
         ctx.close()
 
         # ------------------------------------------------------------------
