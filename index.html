@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.index">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UpscaleNest — Free AI Image Upscaler, 100% in Your Browser (No Upload)</title>
+<meta name="description" content="Upscale images 2× or 4× free in your browser. On-device Real-ESRGAN AI — no upload, no sign-up, no watermark. Export PNG, JPG or WebP. Commercial use OK." />
+<link rel="canonical" href="https://2chil.github.io/UpscaleNest/" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#060a12" />
+<meta property="og:site_name" content="UpscaleNest" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="UpscaleNest — Free AI Image Upscaler, 100% in Your Browser" />
+<meta property="og:description" content="No upload. No sign-up. No watermark. Unlimited 2× and 4× upscaling with on-device Real-ESRGAN AI." />
+<meta property="og:url" content="https://2chil.github.io/UpscaleNest/" />
+<meta property="og:image" content="https://2chil.github.io/UpscaleNest/assets/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="UpscaleNest — Free AI Image Upscaler, 100% in Your Browser" />
+<meta name="twitter:description" content="No upload. No sign-up. No watermark. Unlimited 2× and 4× upscaling with on-device Real-ESRGAN AI." />
+<meta name="twitter:image" content="https://2chil.github.io/UpscaleNest/assets/og-image.png" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="assets/style.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "UpscaleNest",
+      "url": "https://2chil.github.io/UpscaleNest/",
+      "description": "Free in-browser AI image upscaler. No upload, no sign-up, no watermark."
+    },
+    {
+      "@type": "WebApplication",
+      "name": "UpscaleNest — AI Image Upscaler",
+      "url": "https://2chil.github.io/UpscaleNest/",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any (web browser)",
+      "browserRequirements": "Modern browser with WebAssembly; WebGPU recommended for speed",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free" },
+      "featureList": [
+        "On-device Real-ESRGAN AI upscaling, 2× and 4×",
+        "No image upload — 100% in the browser",
+        "Unlimited free use, no sign-up, no watermark",
+        "Before/after comparison slider",
+        "PNG, JPG and WebP export with EXIF metadata removed",
+        "Transparent PNG alpha channel preserved",
+        "WebGPU acceleration with WebAssembly fallback",
+        "Five-language interface (English, Korean, Japanese, Spanish, German)"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is UpscaleNest really free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Upscaling at 2× and 4× is free and unlimited, with no sign-up and no watermark. The AI model runs on your own device, so there is no server cost per image." }
+        },
+        {
+          "@type": "Question",
+          "name": "Are my images uploaded to a server?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Your image is decoded, upscaled and exported entirely inside your browser. The only downloads are the page itself, the ONNX Runtime library (from jsDelivr) and the AI model file from this site — after that they are cached by your browser." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I upscale an image?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Drop a PNG, JPG or WebP onto the box (or paste it with Ctrl+V), pick 2× or 4× and press Upscale. Compare the result with the slider, then download it as PNG, JPG or WebP." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the difference between 2× and 4×?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The model is natively 4×. 2× runs the same 4× model and then halves the result, which is quicker and smoother; 4× keeps the full neural detail for the sharpest output." }
+        },
+        {
+          "@type": "Question",
+          "name": "What output size and formats do I get?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Exactly 2× or 4× the original width and height — nothing is downscaled. You can export PNG, JPG or WebP, and the output limit is 24 megapixels (for example 6000 × 4000)." }
+        },
+        {
+          "@type": "Question",
+          "name": "Which AI model does it use, and what licence?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Real-ESRGAN general-x4v3 by Xintao Wang (BSD-3-Clause), converted to ONNX and run with onnxruntime-web (MIT). Both allow commercial use. The weights are identical to the official Real-ESRGAN release." }
+        },
+        {
+          "@type": "Question",
+          "name": "Will it work on my phone?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, in a modern mobile browser — but phones have less memory and usually no WebGPU yet, so small images (up to about 1 megapixel) work best. Desktop Chrome or Edge with WebGPU is fastest." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I use the results commercially?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The model licence (BSD-3-Clause) permits commercial use and the result is yours. Make sure you have the rights to the original photo." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="visually-hidden" href="#tool">Skip to the upscaler</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="UpscaleNest home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg>
+      </span>
+      <span>Upscale<span class="brand-accent">Nest</span></span>
+    </a>
+    <nav class="site-nav" id="siteNav" aria-label="Main">
+      <a href="#tool" data-i18n="nav.tool">Upscaler</a>
+      <a href="#how" data-i18n="nav.how">How it works</a>
+      <a href="#why" data-i18n="nav.why">Why local</a>
+      <a href="faq.html" data-i18n="nav.faq">FAQ</a>
+      <a href="#pro" data-i18n="nav.pro">Pro</a>
+      <a href="about.html" data-i18n="nav.about">About</a>
+    </nav>
+    <div class="header-tools">
+      <select class="lang-select" id="langSel" aria-label="Language"></select>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" data-i18n-attr="aria-label:nav.menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container">
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span><span data-i18n="hero.eyebrow">100% on-device AI · No upload</span></span>
+      <h1>
+        <span data-i18n="hero.h1_1">Upscale blurry images</span>
+        <span class="grad" data-i18n="hero.h1_grad">2× or 4×</span>
+        <span data-i18n="hero.h1_2">right in your browser</span>
+      </h1>
+      <p class="lead" data-i18n="hero.lead">Make old photos, low-res product shots and small logos sharp again. UpscaleNest runs the Real-ESRGAN AI model on your own device — free, unlimited, with no sign-up and no watermark. Your image is never uploaded.</p>
+      <div class="trust-row">
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="chip.unlimited">Unlimited &amp; free</span></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="chip.nosignup">No sign-up</span></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="chip.nowatermark">No watermark</span></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="chip.noupload">No upload</span></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="tool">
+    <div class="container-tool">
+      <div class="tool-card">
+        <div class="tool-head">
+          <div class="tool-head-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            <span data-i18n="tool.head">Free local upscaler</span>
+            <span class="pill pill-free" data-i18n="tool.badge">Free</span>
+          </div>
+          <div class="tool-head-note" data-i18n="tool.note">100% on-device · No upload · Unlimited · No watermark</div>
+        </div>
+        <div class="tool-body">
+
+          <!-- 1. Idle / dropzone -->
+          <div class="panel active" id="panelIdle">
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" data-i18n-attr="aria-label:dz.aria">
+              <div class="dz-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/><path d="M17 3v4M15 5h4" stroke-width="2.2"/></svg>
+              </div>
+              <div class="dz-title" data-i18n="dz.title">Drop an image here</div>
+              <div class="dz-sub" data-i18n="dz.sub">or paste with Ctrl+V / ⌘+V</div>
+              <div class="dz-actions">
+                <button type="button" class="btn btn-primary btn-lg" id="btnChoose">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+                  <span data-i18n="dz.choose">Choose image</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-lg" id="btnPaste">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+                  <span data-i18n="dz.paste">Paste</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-lg" id="btnSample">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/><path d="M19 17v4M17 19h4"/></svg>
+                  <span data-i18n="dz.sample">Try a sample image</span>
+                </button>
+              </div>
+              <div class="dz-hint" data-i18n="dz.hint">PNG, JPG or WebP · up to 24 MP output · processed on your device</div>
+            </div>
+            <input type="file" id="fileInput" class="visually-hidden" accept="image/png,image/jpeg,image/webp" aria-label="Choose an image file" />
+          </div>
+
+          <!-- 2. Ready -->
+          <div class="panel" id="panelReady">
+            <div class="ready-wrap">
+              <div class="ready-thumb"><img id="readyThumb" alt="Selected image preview" /></div>
+              <div class="ready-info">
+                <div class="ready-name" id="readyName"></div>
+                <div class="ready-dims" id="readyInfo"></div>
+                <div class="ready-dims ready-alpha" id="readyAlpha" hidden data-i18n="ready.alpha_tag">Transparency preserved</div>
+                <span class="field-label" data-i18n="scale.label">Upscale factor</span>
+                <div class="seg" role="group" data-i18n-attr="aria-label:scale.label">
+                  <button type="button" class="seg-btn" id="seg2" aria-pressed="false"><span data-i18n="scale.2x">2×</span><span class="seg-sub" data-i18n="scale.2x_sub">fast</span></button>
+                  <button type="button" class="seg-btn" id="seg4" aria-pressed="true"><span data-i18n="scale.4x">4×</span><span class="seg-sub" data-i18n="scale.4x_sub">max detail</span></button>
+                </div>
+                <div class="output-preview"><span data-i18n="ready.output_label">Output size</span><span class="arrow" aria-hidden="true">→</span><strong id="outPreview"></strong></div>
+                <div class="ready-actions">
+                  <button type="button" class="btn btn-primary btn-lg" id="btnGo">
+                    <span id="btnGoLabel">Upscale 4×</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-lg" id="btnOther" data-i18n="ready.other">Choose another image</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Processing -->
+          <div class="panel" id="panelProcessing" aria-live="polite">
+            <div class="proc-wrap">
+              <div class="proc-head">
+                <div class="proc-head-text">
+                  <div class="proc-title" id="procTitle">Upscaling on your device…</div>
+                  <div class="proc-file" id="procFile"></div>
+                </div>
+                <button type="button" class="btn btn-ghost" id="btnCancel" data-i18n="proc.cancel">Cancel</button>
+              </div>
+              <div class="proc-layout">
+                <div class="proc-thumb"><img id="procThumb" alt="Selected image preview" /></div>
+                <div class="proc-steps">
+                  <div class="step" id="stepModel" data-step="model" data-state="pending">
+                    <div class="step-row"><span class="step-icon"></span><span data-i18n="step.model">Load AI model</span><span class="step-meta" id="stepModelMeta"></span></div>
+                    <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="modelFill"></div></div>
+                  </div>
+                  <div class="step" id="stepEngine" data-step="engine" data-state="pending">
+                    <div class="step-row"><span class="step-icon"></span><span data-i18n="step.engine">Start local AI engine</span><span class="step-meta" id="stepEngineMeta"></span></div>
+                  </div>
+                  <div class="step" id="stepUp" data-step="up" data-state="pending">
+                    <div class="step-row"><span class="step-icon"></span><span data-i18n="step.up">Upscale in tiles</span><span class="step-meta" id="stepUpMeta"></span></div>
+                    <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="upFill"></div></div>
+                  </div>
+                </div>
+              </div>
+              <p class="proc-note" data-i18n="proc.note">Keep this tab open. Every pixel stays on your device — nothing is uploaded.</p>
+            </div>
+          </div>
+
+          <!-- 4. Result -->
+          <div class="panel" id="panelResult">
+            <div class="result-head" id="resultHead">
+              <div class="result-title"><span data-i18n="result.title">Upscaled result</span><span class="result-badge" data-i18n="result.badge">Done</span></div>
+              <div class="result-meta" id="resultMeta"></div>
+            </div>
+            <div class="compare" id="compare">
+              <div class="compare-inner" id="compareInner">
+                <img id="cmpBefore" alt="Original image" />
+                <div class="cmp-after-wrap" id="cmpAfterWrap"><img id="cmpAfter" alt="Upscaled image" /></div>
+                <span class="cmp-tag before" data-i18n="cmp.before">Original</span>
+                <span class="cmp-tag after" id="cmpAfterTag">Upscaled 4×</span>
+                <div class="cmp-divider" id="cmpDivider"></div>
+                <div class="cmp-handle" id="cmpHandle" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>
+                </div>
+              </div>
+              <input type="range" class="cmp-range" id="cmpRange" min="0" max="100" step="0.5" value="50" aria-label="Comparison slider" />
+            </div>
+            <div class="result-stats" id="resultStats"></div>
+            <div class="export-row">
+              <label class="field">
+                <span data-i18n="export.format">Format</span>
+                <select id="formatSel">
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </label>
+              <label class="export-quality" id="qualityWrap">
+                <span data-i18n="export.quality">Quality</span>
+                <input type="range" id="qualityRange" min="70" max="100" value="92" />
+                <span class="q-val" id="qualityVal">92%</span>
+              </label>
+              <div class="export-actions">
+                <button type="button" class="btn btn-primary btn-lg" id="btnDownload">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
+                  <span id="btnDownloadLabel">Download PNG</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-lg" id="btnNew" data-i18n="export.new">New image</button>
+              </div>
+            </div>
+            <p class="fineprint" data-i18n="export.fineprint">Files are re-encoded in your browser, so EXIF and GPS metadata are removed. JPG fills transparent areas with white.</p>
+          </div>
+
+          <!-- 5. Error -->
+          <div class="panel" id="panelError" role="alert">
+            <div class="error-box">
+              <h3 id="errorTitle">Couldn’t load that image</h3>
+              <p id="errorMsg"></p>
+              <div class="error-actions">
+                <button type="button" class="btn btn-primary" id="btnRetry" data-i18n="err.retry">Try again</button>
+                <button type="button" class="btn btn-ghost" id="btnErrorNew" data-i18n="err.new">Choose another image</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="engine-line"><span class="dot" id="engineDot"></span><span id="engineText">AI engine idle — loads on first upscale (2.4 MB on WebGPU / 4.9 MB on CPU, cached after)</span></div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section section-alt" id="how">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker" data-i18n="how.kicker">How it works</span>
+        <h2 data-i18n="how.h2">From blurry to crisp in three steps</h2>
+        <p data-i18n="how.p">No account, no queue, no upload. The whole upscale happens inside this tab.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3 data-i18n="how.1.t">Add an image</h3>
+          <p data-i18n="how.1.p">Drag and drop, paste from the clipboard with Ctrl+V, choose a file, or try the built-in sample. PNG, JPG and WebP are supported.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3 data-i18n="how.2.t">Local AI upscales it</h3>
+          <p data-i18n="how.2.p">The Real-ESRGAN general-x4v3 model reconstructs edges and fine detail, 4× at a time. Larger images are processed in overlapping 256 px tiles so memory stays small.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3 data-i18n="how.3.t">Compare and download</h3>
+          <p data-i18n="how.3.p">Slide between the original and the result, then export as PNG, JPG or WebP at exactly 2× or 4× the original resolution.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why -->
+  <section class="section" id="why">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker" data-i18n="why.kicker">Why UpscaleNest</span>
+        <h2 data-i18n="why.h2">The free upscaler that doesn’t hold your photos hostage</h2>
+        <p data-i18n="why.p">Many “free” upscalers cap you at one image a day, require an account, add a watermark or paywall 4× — and upload your photo to their servers. UpscaleNest does none of that.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3 data-i18n="why.1.t">Your photos stay on your device</h3>
+          <p data-i18n="why.1.p">Decoding, AI inference and export all run in your browser. No image pixel is ever sent to a server — check the network tab.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 6.6a9 9 0 1 0 0 10.8"/><path d="M21 5v5h-5"/></svg></div>
+          <h3 data-i18n="why.2.t">No limits, no account, no watermark</h3>
+          <p data-i18n="why.2.p">Unlimited 2× and 4× upscales, free. No credits, no daily cap, no sign-up, and no watermark on results.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/><path d="M19 17v4M17 19h4"/></svg></div>
+          <h3 data-i18n="why.3.t">Real detail, not just a stretch</h3>
+          <p data-i18n="why.3.p">A neural super-resolution model rebuilds texture, edges and compression artifacts — far sharper than simply enlarging pixels.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M9 9 7 12l2 3M15 9l2 3-2 3"/></svg></div>
+          <h3 data-i18n="why.4.t">Before/after slider</h3>
+          <p data-i18n="why.4.p">Drag across the image to compare the original and the upscaled result side by side before you download.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg></div>
+          <h3 data-i18n="why.5.t">PNG, JPG and WebP export</h3>
+          <p data-i18n="why.5.p">Export at exactly 2× or 4× the original width and height. Files are re-encoded, so EXIF and GPS metadata is stripped.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <h3 data-i18n="why.6.t">Commercial use allowed</h3>
+          <p data-i18n="why.6.p">The Real-ESRGAN model is BSD-3-Clause and onnxruntime-web is MIT — results are yours to use commercially. Make sure you have the rights to the source image.</p>
+        </div>
+      </div>
+      <p class="note" style="max-width:760px" data-i18n="why.note">Honest limits: AI upscaling guesses missing detail — it is not a forensic restoration tool. Faces, text and documents can look over-smooth or altered; keep originals for records. Without WebGPU, large photos are slow (CPU only).</p>
+      <div class="stat-strip">
+        <div class="stat"><div class="stat-num" data-i18n="stat.1.num">2.4 MB</div><div class="stat-label" data-i18n="stat.1.label">AI model on WebGPU</div></div>
+        <div class="stat"><div class="stat-num" data-i18n="stat.2.num">100%</div><div class="stat-label" data-i18n="stat.2.label">Computed on your device</div></div>
+        <div class="stat"><div class="stat-num" data-i18n="stat.3.num">0</div><div class="stat-label" data-i18n="stat.3.label">Images uploaded</div></div>
+        <div class="stat"><div class="stat-num" data-i18n="stat.4.num">2× / 4×</div><div class="stat-label" data-i18n="stat.4.label">Free and unlimited</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Comparison -->
+  <section class="section section-alt" id="compare-sec">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker" data-i18n="cmp.kicker">Compare</span>
+        <h2 data-i18n="cmp.h2">How UpscaleNest compares with typical free online upscalers</h2>
+        <p data-i18n="cmp.p">Many free services limit you hard and process your photo on their servers. Here is the usual pattern as of 2026.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr><th scope="col" data-i18n="cmp.feature">Feature</th><th scope="col" data-i18n="cmp.typical">Typical free online upscaler</th><th scope="col" class="ours" data-i18n="cmp.ours">UpscaleNest</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row" data-i18n="cmp.r1">Free allowance</th><td class="no" data-i18n="cmp.r1.a">Often 1 image per day, 3 credits or 20 per month</td><td class="ours yes" data-i18n="cmp.r1.b">Unlimited</td></tr>
+            <tr><th scope="row" data-i18n="cmp.r2">Sign-up required</th><td class="no" data-i18n="cmp.r2.a">Often, for 4× or full resolution</td><td class="ours yes" data-i18n="cmp.r2.b">Never</td></tr>
+            <tr><th scope="row" data-i18n="cmp.r3">Watermark</th><td class="no" data-i18n="cmp.r3.a">Common on free results</td><td class="ours yes" data-i18n="cmp.r3.b">None</td></tr>
+            <tr><th scope="row" data-i18n="cmp.r4">4× upscale</th><td class="no" data-i18n="cmp.r4.a">Often paid</td><td class="ours yes" data-i18n="cmp.r4.b">Free</td></tr>
+            <tr><th scope="row" data-i18n="cmp.r5">Where processing happens</th><td class="no" data-i18n="cmp.r5.a">On their servers — your photo is uploaded</td><td class="ours yes" data-i18n="cmp.r5.b">On your device — never uploaded</td></tr>
+            <tr><th scope="row" data-i18n="cmp.r6">File size cap</th><td class="no" data-i18n="cmp.r6.a">Often 5–10 MB</td><td class="ours yes" data-i18n="cmp.r6.b">By your device memory only (up to 24 MP output)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" data-i18n="cmp.note">Compared with common patterns seen on popular free upscaling services (2026). Features change — check each provider.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker" data-i18n="faq.kicker">FAQ</span>
+        <h2 data-i18n="faq.h2">Frequently asked questions</h2>
+        <p data-i18n="faq.p">Short answers. More detail on the FAQ page.</p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item" data-faq-q="1"><summary><span class="faq-q-text">Is UpscaleNest really free?</span></summary><div class="faq-a"><p>Yes. Upscaling at 2× and 4× is free and unlimited, with no sign-up and no watermark. The AI model runs on your own device, so there is no server cost per image.</p></div></details>
+        <details class="faq-item" data-faq-q="2"><summary><span class="faq-q-text">Are my images uploaded to a server?</span></summary><div class="faq-a"><p>No. Your image is decoded, upscaled and exported entirely inside your browser. The only downloads are the page itself, the ONNX Runtime library (from jsDelivr) and the AI model file from this site — after that they are cached by your browser.</p></div></details>
+        <details class="faq-item" data-faq-q="3"><summary><span class="faq-q-text">How do I upscale an image?</span></summary><div class="faq-a"><p>Drop a PNG, JPG or WebP onto the box (or paste it with Ctrl+V), pick 2× or 4× and press <strong>Upscale</strong>. Compare the result with the slider, then download it as PNG, JPG or WebP.</p></div></details>
+        <details class="faq-item" data-faq-q="4"><summary><span class="faq-q-text">What is the difference between 2× and 4×?</span></summary><div class="faq-a"><p>The model is natively 4×. 2× runs the same 4× model and then halves the result, which is quicker and smoother; 4× keeps the full neural detail for the sharpest output.</p></div></details>
+        <details class="faq-item" data-faq-q="5"><summary><span class="faq-q-text">What output size and formats do I get?</span></summary><div class="faq-a"><p>Exactly 2× or 4× the original width and height — nothing is downscaled. You can export PNG, JPG or WebP, and the output limit is 24 megapixels (for example 6000 × 4000).</p></div></details>
+        <details class="faq-item" data-faq-q="6"><summary><span class="faq-q-text">Which AI model does it use, and what licence?</span></summary><div class="faq-a"><p>Real-ESRGAN general-x4v3 by Xintao Wang (BSD-3-Clause), converted to ONNX and run with onnxruntime-web (MIT). Both allow commercial use. The weights are identical to the official Real-ESRGAN release.</p></div></details>
+        <details class="faq-item" data-faq-q="7"><summary><span class="faq-q-text">Does it work offline?</span></summary><div class="faq-a"><p>After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. A full offline PWA mode is planned for Pro.</p></div></details>
+        <details class="faq-item" data-faq-q="8"><summary><span class="faq-q-text">Will it work on my phone?</span></summary><div class="faq-a"><p>Yes, in a modern mobile browser — but phones have less memory and usually no WebGPU yet, so small images (up to about 1 megapixel) work best. Desktop Chrome or Edge with WebGPU is fastest.</p></div></details>
+      </div>
+      <div style="text-align:center;margin-top:24px">
+        <a class="btn btn-ghost btn-lg" href="faq.html" data-i18n="faq.more">Read the full FAQ</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pro (planned) -->
+  <section class="section section-alt" id="pro">
+    <div class="container">
+      <div class="pro-box">
+        <div>
+          <span class="kicker" data-i18n="pro.kicker">Pro</span>
+          <h3 data-i18n="pro.h2">UpscaleNest Pro — $9 one-time</h3>
+          <div class="pro-price"><span class="pro-price-num">$9</span><span class="pro-price-sub" data-i18n="pro.price_sub">one-time · planned, not on sale yet</span></div>
+          <p data-i18n="pro.p">For power users who work with many images. Paid features are planned for a later release — the free upscaler stays free and unlimited.</p>
+          <div class="pro-cta-row">
+            <span class="soon-badge"><span data-i18n="pro.soon">Coming soon · Planned</span></span>
+            <button type="button" class="btn btn-ghost" disabled data-i18n="pro.cta">Planned — not yet available</button>
+          </div>
+          <p class="fineprint" data-i18n="pro.note">No payment is taken today. The free tool will stay free: unlimited 2×/4×, no watermark.</p>
+        </div>
+        <div>
+          <ul class="pro-list">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f1">Batch upscaling with ZIP download — up to 30 images in one queue</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f2">Highest-quality Real-ESRGAN x4plus model and 8× output</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f3">Large-input multi-tile engine and before/after batch export</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f4">Offline PWA pack and priority access to new models</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="container">
+      <h2 data-i18n="cta.h2">Ready to sharpen a blurry image?</h2>
+      <p data-i18n="cta.p">Try it with your own photo — nothing leaves this browser.</p>
+      <a class="btn btn-primary btn-lg" href="#tool" data-i18n="cta.btn">Upscale an image now</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg></span>
+          <span>Upscale<span class="brand-accent">Nest</span></span>
+        </a>
+        <p data-i18n="footer.desc">Free AI image upscaler that runs 100% in your browser. No upload, no sign-up, no watermark — unlimited 2× and 4× with Real-ESRGAN.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4 data-i18n="footer.tool">Tool</h4>
+          <a href="index.html#tool" data-i18n="footer.home">Upscaler</a>
+          <a href="index.html#how" data-i18n="footer.how">How it works</a>
+          <a href="index.html#pro" data-i18n="nav.pro">Pro</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.learn">Learn</h4>
+          <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+          <a href="about.html" data-i18n="footer.about">About</a>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.legal">Legal</h4>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <a href="https://github.com/2chil/UpscaleNest/blob/main/THIRD_PARTY_LICENSES.md" rel="noopener" data-i18n="footer.licenses">Third-party licenses</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span data-i18n="footer.copy">© 2026 UpscaleNest. Free and local.</span>
+      <span data-i18n="footer.note">Your images never leave your device.</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/i18n.js" defer></script>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>

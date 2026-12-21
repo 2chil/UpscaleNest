@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.privacy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy Policy — UpscaleNest</title>
+<meta name="description" content="UpscaleNest privacy policy: images are processed 100% in your browser and never uploaded. What is downloaded, what is stored locally, and what is not collected." />
+<link rel="canonical" href="https://2chil.github.io/UpscaleNest/privacy.html" />
+<meta name="robots" content="index, follow" />
+<meta name="theme-color" content="#060a12" />
+<meta property="og:site_name" content="UpscaleNest" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Privacy Policy — UpscaleNest" />
+<meta property="og:description" content="Your images never leave your device." />
+<meta property="og:url" content="https://2chil.github.io/UpscaleNest/privacy.html" />
+<meta property="og:image" content="https://2chil.github.io/UpscaleNest/assets/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="assets/style.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Privacy Policy — UpscaleNest",
+  "url": "https://2chil.github.io/UpscaleNest/privacy.html",
+  "description": "UpscaleNest privacy policy: images are processed in the browser and never uploaded."
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="UpscaleNest home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg></span>
+      <span>Upscale<span class="brand-accent">Nest</span></span>
+    </a>
+    <nav class="site-nav" id="siteNav" aria-label="Main">
+      <a href="index.html#tool" data-i18n="nav.tool">Upscaler</a>
+      <a href="index.html#how" data-i18n="nav.how">How it works</a>
+      <a href="index.html#why" data-i18n="nav.why">Why local</a>
+      <a href="faq.html" data-i18n="nav.faq">FAQ</a>
+      <a href="index.html#pro" data-i18n="nav.pro">Pro</a>
+      <a href="about.html" data-i18n="nav.about">About</a>
+    </nav>
+    <div class="header-tools">
+      <select class="lang-select" id="langSel" aria-label="Language"></select>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" data-i18n-attr="aria-label:nav.menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="page-hero">
+    <div class="container-narrow">
+      <div class="breadcrumb"><a href="index.html">UpscaleNest</a> / Privacy</div>
+      <h1 data-i18n="page.privacy.h1">Privacy policy</h1>
+      <p data-i18n="page.privacy.lead">Short version: your images never leave your device. Here is the detail.</p>
+      <p class="lang-note">Effective date: 22 December 2026 · <span data-i18n="page.lang_note">This page is available in English, 한국어, 日本語, Español and Deutsch — use the language menu in the header. The article text below is written in English.</span></p>
+    </div>
+  </section>
+
+  <section class="prose">
+    <div class="container-narrow">
+      <div class="callout"><strong>In one sentence:</strong> UpscaleNest processes your images entirely in your browser. No image, image fragment or derived data is ever sent to us or anyone else.</div>
+
+      <h2>1. Your images</h2>
+      <ul>
+        <li>Images you drop, paste or select are decoded, upscaled and exported <strong>inside your browser tab</strong> using the on-device AI model.</li>
+        <li>No image data is transmitted over the network. You can confirm this in your browser's Developer Tools → Network tab: there are no upload requests when you upscale or download.</li>
+        <li>We do not store your images, results, file names or hashes anywhere. We cannot see them.</li>
+        <li>Your images stay in memory until you close the tab or choose another image.</li>
+      </ul>
+
+      <h2>2. What is downloaded when you use the site</h2>
+      <ul>
+        <li><strong>This website</strong> (HTML, CSS, JavaScript, icons) is served by GitHub Pages.</li>
+        <li><strong>ONNX Runtime Web</strong> (the inference library) is loaded from the jsDelivr CDN.</li>
+        <li><strong>The AI model file</strong> — 2.4 MB (WebGPU, fp16) or 4.9 MB (CPU, fp32) — is downloaded from this site on your first upscale and then stored in your browser's Cache Storage so later use is fast.</li>
+      </ul>
+      <p>These are ordinary page/asset requests. Like any web host or CDN, GitHub Pages and jsDelivr may log technical request data such as your IP address, browser user agent and time of request in order to deliver the files. No image data is included in those requests.</p>
+
+      <h2>3. Cookies, analytics and advertising</h2>
+      <ul>
+        <li><strong>No cookies</strong> are set by UpscaleNest.</li>
+        <li><strong>No analytics</strong>, no tracking pixels and no fingerprinting are used at this stage.</li>
+        <li><strong>No advertising</strong> is shown at this stage.</li>
+        <li>If analytics, advertising or a paid Pro licence are added in the future, this policy will be updated before they go live and, where the law requires it (for example in the EEA), your consent will be requested first.</li>
+      </ul>
+
+      <h2>4. What is stored on your device</h2>
+      <ul>
+        <li><code>localStorage["upscalenest_lang"]</code> — your interface language choice (for example <code>ko</code>).</li>
+        <li><code>Cache Storage["upscalenest-models-v1"]</code> — the AI model file you downloaded, so it does not need to be downloaded again.</li>
+      </ul>
+      <p>You can delete both at any time by clearing site data for this page in your browser settings.</p>
+
+      <h2>5. Exported files</h2>
+      <p>Results are rendered to a canvas and re-encoded before download. This removes EXIF and GPS metadata from exported files (including the original capture time, camera model and location). JPG exports fill transparent areas with white; PNG and WebP keep transparency.</p>
+
+      <h2>6. Your rights and contact</h2>
+      <p>Because we do not collect or store personal data, there is nothing for us to export, correct or delete. If you have a question about this policy, open an issue at <a href="https://github.com/2chil/UpscaleNest/issues" rel="noopener">github.com/2chil/UpscaleNest/issues</a>.</p>
+
+      <h2>7. Changes to this policy</h2>
+      <p>If this policy changes, the effective date above will be updated. Material changes (for example adding analytics or advertising) will be announced on this page.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg></span>
+          <span>Upscale<span class="brand-accent">Nest</span></span>
+        </a>
+        <p data-i18n="footer.desc">Free AI image upscaler that runs 100% in your browser. No upload, no sign-up, no watermark — unlimited 2× and 4× with Real-ESRGAN.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4 data-i18n="footer.tool">Tool</h4>
+          <a href="index.html#tool" data-i18n="footer.home">Upscaler</a>
+          <a href="index.html#how" data-i18n="footer.how">How it works</a>
+          <a href="index.html#pro" data-i18n="nav.pro">Pro</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.learn">Learn</h4>
+          <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+          <a href="about.html" data-i18n="footer.about">About</a>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.legal">Legal</h4>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <a href="https://github.com/2chil/UpscaleNest/blob/main/THIRD_PARTY_LICENSES.md" rel="noopener" data-i18n="footer.licenses">Third-party licenses</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span data-i18n="footer.copy">© 2026 UpscaleNest. Free and local.</span>
+      <span data-i18n="footer.note">Your images never leave your device.</span>
+    </div>
+  </div>
+</footer>
+<script src="assets/i18n.js" defer></script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

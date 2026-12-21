@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.about">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>About — UpscaleNest</title>
+<meta name="description" content="About UpscaleNest: a free, private AI image upscaler that runs 100% in your browser with Real-ESRGAN general-x4v3, its technology, licences and honest limits." />
+<link rel="canonical" href="https://2chil.github.io/UpscaleNest/about.html" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#060a12" />
+<meta property="og:site_name" content="UpscaleNest" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="About — UpscaleNest" />
+<meta property="og:description" content="A free, private, on-device AI image upscaler." />
+<meta property="og:url" content="https://2chil.github.io/UpscaleNest/about.html" />
+<meta property="og:image" content="https://2chil.github.io/UpscaleNest/assets/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="assets/style.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "AboutPage",
+      "name": "About — UpscaleNest",
+      "url": "https://2chil.github.io/UpscaleNest/about.html",
+      "description": "About UpscaleNest, a free on-device AI image upscaler built on Real-ESRGAN."
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "UpscaleNest", "item": "https://2chil.github.io/UpscaleNest/" },
+        { "@type": "ListItem", "position": 2, "name": "About", "item": "https://2chil.github.io/UpscaleNest/about.html" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="UpscaleNest home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg></span>
+      <span>Upscale<span class="brand-accent">Nest</span></span>
+    </a>
+    <nav class="site-nav" id="siteNav" aria-label="Main">
+      <a href="index.html#tool" data-i18n="nav.tool">Upscaler</a>
+      <a href="index.html#how" data-i18n="nav.how">How it works</a>
+      <a href="index.html#why" data-i18n="nav.why">Why local</a>
+      <a href="faq.html" data-i18n="nav.faq">FAQ</a>
+      <a href="index.html#pro" data-i18n="nav.pro">Pro</a>
+      <a href="about.html" aria-current="page" data-i18n="nav.about">About</a>
+    </nav>
+    <div class="header-tools">
+      <select class="lang-select" id="langSel" aria-label="Language"></select>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" data-i18n-attr="aria-label:nav.menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="page-hero">
+    <div class="container-narrow">
+      <div class="breadcrumb"><a href="index.html">UpscaleNest</a> / About</div>
+      <h1 data-i18n="page.about.h1">About UpscaleNest</h1>
+      <p data-i18n="page.about.lead">A free, private, on-device AI image upscaler.</p>
+      <p class="lang-note" data-i18n="page.lang_note">This page is available in English, 한국어, 日本語, Español and Deutsch — use the language menu in the header. The article text below is written in English.</p>
+    </div>
+  </section>
+
+  <section class="prose">
+    <div class="container-narrow">
+      <h2>What UpscaleNest is</h2>
+      <p>UpscaleNest is a free AI image upscaler that runs entirely inside your web browser. Drop in a blurry photo, a low-resolution product shot or a small logo, and it rebuilds it at 2× or 4× the original resolution with a neural super-resolution model — without uploading the image anywhere, without an account, and without a watermark.</p>
+      <p>It is built around a simple idea: the most common everyday annoyance with online image tools is not image quality, it is the wall around them — one free image a day, three credits, forced sign-up, watermarks, and a copy of your photo on someone else's server. Modern browsers and small open-source models are now good enough to do the job locally, so this one does.</p>
+
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>Decode in the browser.</strong> PNG, JPG and WebP files are decoded with <code>createImageBitmap</code> and drawn onto a canvas. EXIF orientation is applied; nothing is sent over the network.</li>
+        <li><strong>Tile the image.</strong> The picture is split into 256 px tiles with a 16 px overlap on each side. Every tile is run through the model with its overlapping context, then the centre is kept and the borders are discarded, so there are no visible seams and memory use stays small even for large photos.</li>
+        <li><strong>Local neural inference.</strong> The Real-ESRGAN <code>general-x4v3</code> model upscales each tile by 4× using ONNX Runtime Web. On browsers with WebGPU the fp16 weights (2.4 MB) run on the GPU; otherwise the fp32 weights (4.9 MB) run on the CPU through WebAssembly.</li>
+        <li><strong>Recompose the output.</strong> Tiles are stitched back into a canvas at exactly 4× the source size. For a 2× result the same 4× output is reduced by half with high-quality resampling — the model is natively 4×, so this is how Real-ESRGAN itself produces 2×.</li>
+        <li><strong>Compare and export.</strong> The result is shown in a before/after slider and exported as PNG, JPG or WebP. Exports are re-encoded by the canvas, so EXIF and GPS metadata are stripped automatically.</li>
+      </ol>
+      <div class="callout">Images with transparency: the RGB channels are inferred composited on white, the alpha channel is upscaled through the same model as a grayscale image, and the two are recombined (un-premultiplied) so transparent PNGs keep clean edges.</div>
+
+      <h2>The AI model and its licence</h2>
+      <ul>
+        <li><strong>Model:</strong> Real-ESRGAN <code>general-x4v3</code> (<code>SRVGGNetCompact</code>, about 1.2 million parameters) by Xintao Wang — <a href="https://github.com/xinntao/Real-ESRGAN" rel="noopener">xinntao/Real-ESRGAN</a>, release v0.2.5.0.</li>
+        <li><strong>Licence:</strong> BSD-3-Clause — commercial use is allowed. The converted ONNX weights are identical to the official release; the conversion is published by Codeep at <a href="https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx" rel="noopener">vlad-grig/realesr-general-x4v3-onnx</a> and pinned here to revision <code>0e95d93e</code>.</li>
+        <li><strong>Runtime:</strong> <a href="https://github.com/microsoft/onnxruntime" rel="noopener">ONNX Runtime Web</a> 1.31.1 (MIT), loaded from jsDelivr.</li>
+        <li>Both model files are served from this site and verified by SHA-256 before use. Their checksums and full licence texts are in <a href="https://github.com/2chil/UpscaleNest/blob/main/THIRD_PARTY_LICENSES.md" rel="noopener">THIRD_PARTY_LICENSES.md</a>.</li>
+      </ul>
+
+      <h2>Honest limits</h2>
+      <ul>
+        <li><strong>AI guesses.</strong> Super-resolution invents plausible detail where the original has none. Faces can become over-smooth or change slightly; small text can be distorted. Never use it as evidence or for records that must stay faithful to the original.</li>
+        <li><strong>Documents and text.</strong> For scans of text, OCR and document-specific restoration tools are the right choice.</li>
+        <li><strong>Speed depends on hardware.</strong> With WebGPU a 512 × 512 image takes well under a second on a modern GPU. Without WebGPU the model runs on one CPU thread and is many times slower — a large phone photo can take minutes.</li>
+        <li><strong>Browser limits.</strong> Output is capped at 24 megapixels and 8192 px per side (for example 6000 × 4000). Beyond that browsers run out of canvas memory.</li>
+        <li><strong>Not every image is a photo.</strong> The model is tuned for photos, artwork and product images — not for medical, satellite or forensic imagery.</li>
+      </ul>
+
+      <h2>Privacy</h2>
+      <p>Your images never leave your device. See the <a href="privacy.html">privacy policy</a> for exactly what is downloaded and stored (and what is not).</p>
+
+      <h2>Roadmap</h2>
+      <ul>
+        <li>English, Korean, Japanese, Spanish and German interface (available today through the language menu).</li>
+        <li><strong>UpscaleNest Pro (planned, $9 one-time):</strong> batch upscaling with ZIP download, the higher-quality Real-ESRGAN x4plus model with 8× output, a large-input multi-tile engine, before/after batch export and an offline PWA pack. It is not on sale yet; the free upscaler stays free and unlimited.</li>
+      </ul>
+
+      <h2>Source and contact</h2>
+      <p>UpscaleNest is an independent project. The site is open source: <a href="https://github.com/2chil/UpscaleNest" rel="noopener">github.com/2chil/UpscaleNest</a>. For bugs, feedback or model suggestions, open an issue at <a href="https://github.com/2chil/UpscaleNest/issues" rel="noopener">github.com/2chil/UpscaleNest/issues</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19 12 5l8 14H4Z" fill="#06231f"/><rect x="9" y="15.5" width="6" height="3" rx="1" fill="#06231f"/></svg></span>
+          <span>Upscale<span class="brand-accent">Nest</span></span>
+        </a>
+        <p data-i18n="footer.desc">Free AI image upscaler that runs 100% in your browser. No upload, no sign-up, no watermark — unlimited 2× and 4× with Real-ESRGAN.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4 data-i18n="footer.tool">Tool</h4>
+          <a href="index.html#tool" data-i18n="footer.home">Upscaler</a>
+          <a href="index.html#how" data-i18n="footer.how">How it works</a>
+          <a href="index.html#pro" data-i18n="nav.pro">Pro</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.learn">Learn</h4>
+          <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+          <a href="about.html" data-i18n="footer.about">About</a>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.legal">Legal</h4>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <a href="https://github.com/2chil/UpscaleNest/blob/main/THIRD_PARTY_LICENSES.md" rel="noopener" data-i18n="footer.licenses">Third-party licenses</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span data-i18n="footer.copy">© 2026 UpscaleNest. Free and local.</span>
+      <span data-i18n="footer.note">Your images never leave your device.</span>
+    </div>
+  </div>
+</footer>
+<script src="assets/i18n.js" defer></script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
