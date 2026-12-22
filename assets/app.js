@@ -39,6 +39,131 @@ const SMOKE_TIMEOUT_MS = 12000;   // a broken/software WebGPU can hang silently 
 const TILE_TIMEOUT_MS = 180000;
 const SAMPLE_URL = 'assets/samples/upscale-sample.jpg';
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp'];
+const BATCH_LIMIT = 30;
+
+/* ---------- UpscaleNest Pro (Gumroad lifetime license) ---------- */
+const GUMROAD_PRODUCT_URL = 'https://2chil.gumroad.com/l/upscalenest-pro';
+const GUMROAD_PRODUCT_ID = 'C2Bprmh5yYSJVETXZYFC9g==';
+const GUMROAD_VERIFY_URL = 'https://api.gumroad.com/v2/licenses/verify';
+const PRO_STORAGE_KEY = 'upscalenest_pro_license';
+const PRO_RECHECK_MS = 7 * 24 * 3600 * 1000;
+
+function track(name, params) {
+  try {
+    if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+  } catch (e) { /* analytics must never break the tool */ }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- local ZIP writer (Store/Deflate, no dependencies) ---------- */
+let CRC_TABLE = null;
+function crcTable() {
+  if (CRC_TABLE) return CRC_TABLE;
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  CRC_TABLE = table;
+  return table;
+}
+function crc32(bytes) {
+  const table = crcTable();
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function dosDateTime(d) {
+  const time = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((Math.floor(d.getSeconds() / 2)) & 31);
+  const date = (((d.getFullYear() - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31);
+  return { time, date };
+}
+async function deflateRaw(bytes) {
+  if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return null;
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (e) { return null; }
+}
+async function buildZip(entries) {
+  const encoder = new TextEncoder();
+  const stamp = dosDateTime(new Date());
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const nameBytes = encoder.encode(entries[i].name);
+    const raw = entries[i].data;
+    const crc = crc32(raw);
+    let method = 0;
+    let payload = raw;
+    if (raw.length > 512) {
+      const deflated = await deflateRaw(raw);
+      if (deflated && deflated.length < raw.length) { method = 8; payload = deflated; }
+    }
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, method, true);
+    lv.setUint16(10, stamp.time, true);
+    lv.setUint16(12, stamp.date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, payload.length, true);
+    lv.setUint32(22, raw.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    parts.push(local, payload);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, method, true);
+    cv.setUint16(12, stamp.time, true);
+    cv.setUint16(14, stamp.date, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, payload.length, true);
+    cv.setUint32(24, raw.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    central.push(cd);
+    offset += local.length + payload.length;
+  }
+  let centralSize = 0;
+  for (let j = 0; j < central.length; j++) centralSize += central[j].length;
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  const total = offset + centralSize + eocd.length;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (let p = 0; p < parts.length; p++) { out.set(parts[p], pos); pos += parts[p].length; }
+  for (let q = 0; q < central.length; q++) { out.set(central[q], pos); pos += central[q].length; }
+  out.set(eocd, pos);
+  return out;
+}
 
 const $ = (id) => document.getElementById(id);
 const T = (key, vars) => (window.ULI18N ? window.ULI18N.t(key, vars) : key);
@@ -59,6 +184,18 @@ const els = {
   errorTitle: $('errorTitle'), errorMsg: $('errorMsg'), btnRetry: $('btnRetry'), btnErrorNew: $('btnErrorNew'),
   engineDot: $('engineDot'), engineText: $('engineText'), toast: $('toast'),
   navToggle: $('navToggle'), siteNav: $('siteNav'),
+  // Pro / tabs / batch / modal
+  tabSingle: $('tabSingle'), tabBatch: $('tabBatch'), paneSingle: $('paneSingle'), paneBatch: $('paneBatch'),
+  batchProPill: $('batchProPill'), batchLocked: $('batchLocked'), batchApp: $('batchApp'),
+  batchDrop: $('batchDrop'), batchInput: $('batchInput'), btnBatchChoose: $('btnBatchChoose'), btnBatchClear: $('btnBatchClear'),
+  batchSize: $('batchSize'), batchCustom: $('batchCustom'), batchLong: $('batchLong'),
+  batchFormat: $('batchFormat'), batchQuality: $('batchQuality'), batchQualityVal: $('batchQualityVal'), batchQualityWrap: $('batchQualityWrap'),
+  btnBatchGo: $('btnBatchGo'), btnBatchCancel: $('btnBatchCancel'),
+  batchProgress: $('batchProgress'), batchFill: $('batchFill'), batchProgressText: $('batchProgressText'), btnBatchZip: $('btnBatchZip'),
+  batchList: $('batchList'),
+  proModal: $('proModal'), btnProClose: $('btnProClose'), licenseKeyInput: $('licenseKeyInput'), btnActivate: $('btnActivate'),
+  licenseStatus: $('licenseStatus'), modalActivate: $('modalActivate'), modalActive: $('modalActive'), modalActiveKey: $('modalActiveKey'),
+  btnDeactivate: $('btnDeactivate'), proState: $('proState'), proStateText: $('proStateText'), proActivateBtn: $('proActivateBtn'),
 };
 
 /* ---------- state ---------- */
@@ -75,6 +212,10 @@ let panelState = 'idle';
 let lastError = null;       // { kind, vars, retryable }
 let engineState = 'idle';   // 'idle' | 'loading' | 'ready_gpu' | 'ready_wasm' | 'error'
 let engineErrMsg = '';
+let mode = 'single';       // 'single' | 'batch'
+let pro = { active: false, key: '', email: '', activatedAt: 0, checkedAt: 0 };
+let revalidatedThisLoad = false;
+const batch = { items: [], running: false, abort: false, runId: 0, seq: 0, finished: false, fmt: 'png', sizeMode: '4' };
 
 /* ---------- helpers ---------- */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -419,6 +560,49 @@ function typeLabelOf(file) {
   return m ? m[1].toUpperCase() : 'IMG';
 }
 
+async function analyzeSource(bitmap) {
+  const W = bitmap.width || bitmap.naturalWidth;
+  const H = bitmap.height || bitmap.naturalHeight;
+  if (!W || !H) throw new Error('empty');
+
+  // Hard guard before allocating pixels
+  if (W > MAX_OUT_SIDE || H > MAX_OUT_SIDE || (W * 2) * (H * 2) > MAX_OUT_PIXELS) {
+    const err = new Error('too_big');
+    err.kind = 'too_big';
+    err.vars = { s: 2, w: W * 2, h: H * 2, max: Math.round(MAX_OUT_PIXELS / 1e6) };
+    throw err;
+  }
+
+  const src = document.createElement('canvas');
+  src.width = W; src.height = H;
+  const sctx = src.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(bitmap, 0, 0, W, H);
+  const imageData = sctx.getImageData(0, 0, W, H);
+
+  // Alpha detection
+  const px = imageData.data;
+  let hasAlpha = false;
+  for (let i = 3; i < px.length; i += 4) { if (px[i] !== 255) { hasAlpha = true; break; } }
+
+  let alphaPlane = null;
+  let rgbPlane = px;
+  if (hasAlpha) {
+    const n = W * H;
+    alphaPlane = new Uint8Array(n);
+    rgbPlane = new Uint8ClampedArray(n * 4);
+    for (let i = 0, q = 0; i < n; i++, q += 4) {
+      const a = px[q + 3];
+      alphaPlane[i] = a;
+      const inv = 255 - a;
+      rgbPlane[q] = (px[q] * a + 255 * inv) / 255;
+      rgbPlane[q + 1] = (px[q + 1] * a + 255 * inv) / 255;
+      rgbPlane[q + 2] = (px[q + 2] * a + 255 * inv) / 255;
+      rgbPlane[q + 3] = 255;
+    }
+  }
+  return { width: W, height: H, hasAlpha, imageData, alphaPlane, rgbPlane, srcCanvas: src };
+}
+
 async function acceptFile(file, opts = {}) {
   if (busy) return;
   const name = opts.name || file.name || 'image';
@@ -435,55 +619,18 @@ async function acceptFile(file, opts = {}) {
   let bitmap = null;
   try {
     bitmap = await decodeBitmap(file);
-    const W = bitmap.width || bitmap.naturalWidth;
-    const H = bitmap.height || bitmap.naturalHeight;
-    if (!W || !H) throw new Error('empty');
-
-    // Hard guard before allocating pixels
-    if (W > MAX_OUT_SIDE || H > MAX_OUT_SIDE || (W * 2) * (H * 2) > MAX_OUT_PIXELS) {
-      lastError = { kind: 'too_big', vars: { s: 2, w: W * 2, h: H * 2, max: Math.round(MAX_OUT_PIXELS / 1e6) }, retryable: false };
-      if (current) releaseCurrent();
-      renderError(); setPanel('error'); return;
-    }
-
-    const src = document.createElement('canvas');
-    src.width = W; src.height = H;
-    const sctx = src.getContext('2d', { willReadFrequently: true });
-    sctx.drawImage(bitmap, 0, 0, W, H);
-    const imageData = sctx.getImageData(0, 0, W, H);
-
-    // Alpha detection
-    const px = imageData.data;
-    let hasAlpha = false;
-    for (let i = 3; i < px.length; i += 4) { if (px[i] !== 255) { hasAlpha = true; break; } }
-
-    let alphaPlane = null;
-    let rgbPlane = px;
-    if (hasAlpha) {
-      const n = W * H;
-      alphaPlane = new Uint8Array(n);
-      rgbPlane = new Uint8ClampedArray(n * 4);
-      for (let i = 0, q = 0; i < n; i++, q += 4) {
-        const a = px[q + 3];
-        alphaPlane[i] = a;
-        const inv = 255 - a;
-        rgbPlane[q] = (px[q] * a + 255 * inv) / 255;
-        rgbPlane[q + 1] = (px[q + 1] * a + 255 * inv) / 255;
-        rgbPlane[q + 2] = (px[q + 2] * a + 255 * inv) / 255;
-        rgbPlane[q + 3] = 255;
-      }
-    }
+    const info = await analyzeSource(bitmap);
 
     const prevUrl = await new Promise((resolve) => {
-      src.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : ''), 'image/png');
+      info.srcCanvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : ''), 'image/png');
     });
 
     if (current) releaseCurrent();
     releaseResult();
     current = {
       name, typeLabel: typeLabelOf(file), bytes: file.size,
-      width: W, height: H, hasAlpha, previewUrl: prevUrl,
-      imageData, alphaPlane, rgbPlane,
+      width: info.width, height: info.height, hasAlpha: info.hasAlpha, previewUrl: prevUrl,
+      imageData: info.imageData, alphaPlane: info.alphaPlane, rgbPlane: info.rgbPlane,
     };
     try { bitmap.close?.(); } catch (e) { /* ignore */ }
 
@@ -494,7 +641,9 @@ async function acceptFile(file, opts = {}) {
     setPanel('ready');
   } catch (e) {
     if (bitmap) { try { bitmap.close?.(); } catch (err) { /* ignore */ } }
-    lastError = { kind: 'decode', retryable: false };
+    if (e && e.kind === 'too_big') lastError = { kind: 'too_big', vars: e.vars, retryable: false };
+    else lastError = { kind: 'decode', retryable: false };
+    if (current) releaseCurrent();
     renderError(); setPanel('error');
   }
 }
@@ -557,6 +706,131 @@ function resetSteps() {
 }
 
 /* ---------- upscale pipeline ---------- */
+/* Core tiled Real-ESRGAN pass. Engine must already be loaded in `engine`.
+ * src: { width, height, hasAlpha, alphaPlane, rgbPlane }
+ * opts: { shouldAbort?: () => boolean, onProgress?: (done, total, ms) => void } */
+async function upscalePixels(src, targetScale, opts = {}) {
+  const eng = engine;
+  if (!eng) throw new Error('engine');
+  const W = src.width, H = src.height;
+  const outW = W * targetScale, outH = H * targetScale;
+  const tiles = makeTiles(W, H);
+  const passes = src.hasAlpha ? 2 : 1;
+  const total = tiles.length * passes;
+  let done = 0;
+  const t0 = performance.now();
+  const shouldAbort = opts.shouldAbort || (() => false);
+  const dest = document.createElement('canvas');
+  dest.width = outW; dest.height = outH;
+  const dctx = dest.getContext('2d');
+  if (!dctx) throw new Error('canvas-2d');
+  const f = targetScale / 4; // 1 for 4x, 0.5 for 2x
+
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const tile = tiles[ti];
+    if (shouldAbort()) throw new DOMException('Aborted', 'AbortError');
+
+    const rgbOut = await inferTile(eng, tile, src.rgbPlane, W, false);
+    let alphaOut = null;
+    if (src.hasAlpha) alphaOut = await inferTile(eng, tile, src.alphaPlane, W, true);
+
+    if (shouldAbort()) {
+      try { rgbOut.tensor.dispose?.(); } catch (e) { /* ignore */ }
+      try { alphaOut?.tensor.dispose?.(); } catch (e) { /* ignore */ }
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
+    const coreW4 = (tile.x1 - tile.x0) * 4;
+    const coreH4 = (tile.y1 - tile.y0) * 4;
+    const ox = (tile.x0 - tile.ex0) * 4;
+    const oy = (tile.y0 - tile.ey0) * 4;
+    const tw = rgbOut.w;
+    const th = rgbOut.h;
+    const rdata = rgbOut.data;
+    const planeSize = tw * th;
+    const adata = alphaOut ? alphaOut.data : null;
+
+    const img = new ImageData(coreW4, coreH4);
+    const d = img.data;
+    let di = 0;
+    for (let yy = 0; yy < coreH4; yy++) {
+      const rowBase = (yy + oy) * tw + ox;
+      for (let xx = 0; xx < coreW4; xx++) {
+        const si = rowBase + xx;
+        let r = clamp01(rdata[si]);
+        let g = clamp01(rdata[planeSize + si]);
+        let b = clamp01(rdata[2 * planeSize + si]);
+        let a = 1;
+        if (adata) {
+          a = clamp01(adata[si]);
+          // r,g,b were inferred composited on white — un-premultiply
+          if (a > 0.02) {
+            const inv = 1 - a;
+            r = clamp01((r - inv) / a);
+            g = clamp01((g - inv) / a);
+            b = clamp01((b - inv) / a);
+          }
+        }
+        d[di] = to8(r); d[di + 1] = to8(g); d[di + 2] = to8(b); d[di + 3] = to8(a);
+        di += 4;
+      }
+    }
+
+    try { rgbOut.tensor.dispose?.(); } catch (e) { /* ignore */ }
+    try { alphaOut?.tensor.dispose?.(); } catch (e) { /* ignore */ }
+
+    if (f === 1) {
+      dctx.putImageData(img, tile.x0 * 4, tile.y0 * 4);
+    } else {
+      const tmp = document.createElement('canvas');
+      tmp.width = coreW4; tmp.height = coreH4;
+      tmp.getContext('2d').putImageData(img, 0, 0);
+      dctx.imageSmoothingEnabled = true;
+      dctx.imageSmoothingQuality = 'high';
+      dctx.drawImage(tmp, 0, 0, coreW4, coreH4, tile.x0 * targetScale, tile.y0 * targetScale, coreW4 * f, coreH4 * f);
+    }
+
+    done += passes;
+    if (opts.onProgress) opts.onProgress(done, total, performance.now() - t0);
+    // Let the UI paint between tiles
+    await sleep(0);
+  }
+
+  return { canvas: dest, width: outW, height: outH, tiles: tiles.length, ms: performance.now() - t0, backend: eng.backend };
+}
+
+/* High-quality downscale of the 4x/2x result to a target long side (Pro custom size preset). */
+function resampleCanvas(canvas, targetLong) {
+  const maxSide = Math.max(canvas.width, canvas.height);
+  const factor = targetLong / maxSide;
+  if (Math.abs(factor - 1) < 1e-6) return { canvas, width: canvas.width, height: canvas.height };
+  const w = Math.max(1, Math.round(canvas.width * factor));
+  const h = Math.max(1, Math.round(canvas.height * factor));
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, w, h);
+  return { canvas: out, width: w, height: h };
+}
+
+async function encodeCanvas(canvas, fmt, q) {
+  const mime = fmt === 'png' ? 'image/png' : fmt === 'jpeg' ? 'image/jpeg' : 'image/webp';
+  let source = canvas;
+  if (fmt === 'jpeg') {
+    // flatten transparency on white
+    const flat = document.createElement('canvas');
+    flat.width = canvas.width; flat.height = canvas.height;
+    const fx = flat.getContext('2d');
+    fx.fillStyle = '#ffffff';
+    fx.fillRect(0, 0, canvas.width, canvas.height);
+    fx.drawImage(canvas, 0, 0);
+    source = flat;
+  }
+  return await new Promise((resolve) => source.toBlob(resolve, mime, fmt === 'png' ? undefined : q));
+}
+
 async function startUpscale() {
   if (!current || busy) return;
   const token = ++runToken;
@@ -570,6 +844,7 @@ async function startUpscale() {
   const total = tiles.length * passes;
   let done = 0;
   let timer = null;
+  let updateUpMeta = () => {};
   const t0 = performance.now();
 
   releaseResult();
@@ -580,7 +855,7 @@ async function startUpscale() {
   if (els.procTitle) els.procTitle.textContent = T('proc.title');
 
   if (els.btnCancel) els.btnCancel.disabled = false;
-  let updateUpMeta = () => {};
+  track('upscale_start', { scale: targetScale, mode: 'single' });
   const tick = () => { if (els.stepUpMeta && panelState === 'processing') updateUpMeta(); };
   timer = setInterval(tick, 300);
 
@@ -592,31 +867,31 @@ async function startUpscale() {
       if (els.modelFill) els.modelFill.classList.add('indeterminate');
       engineState = 'loading'; updateEngineLine();
       eng = await ensureEngine({
-      modelStart: (file) => {
-        if (token !== runToken) return;
-        setStep('model', 'active', file.label);
-        if (els.modelFill) els.modelFill.classList.add('indeterminate');
-      },
-      modelProgress: (rec, tot, cached, file) => {
-        if (token !== runToken) return;
-        if (cached) {
+        modelStart: (file) => {
+          if (token !== runToken) return;
+          setStep('model', 'active', file.label);
+          if (els.modelFill) els.modelFill.classList.add('indeterminate');
+        },
+        modelProgress: (rec, tot, cached, file) => {
+          if (token !== runToken) return;
+          if (cached) {
+            if (els.modelFill) { els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = '100%'; }
+            setStep('model', 'done', T('proc.model_meta', { mb: file.meta }));
+            return;
+          }
+          const pct = Math.max(0, Math.min(100, Math.round((rec / Math.max(1, tot)) * 100)));
+          if (els.modelFill) { els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = pct + '%'; }
+          setStep('model', 'active', `${(rec / 1048576).toFixed(1)} / ${(tot / 1048576).toFixed(1)} MB · ${pct}%`);
+        },
+        modelDone: (file) => {
+          if (token !== runToken) return;
           if (els.modelFill) { els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = '100%'; }
           setStep('model', 'done', T('proc.model_meta', { mb: file.meta }));
-          return;
-        }
-        const pct = Math.max(0, Math.min(100, Math.round((rec / Math.max(1, tot)) * 100)));
-        if (els.modelFill) { els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = pct + '%'; }
-        setStep('model', 'active', `${(rec / 1048576).toFixed(1)} / ${(tot / 1048576).toFixed(1)} MB · ${pct}%`);
-      },
-      modelDone: (file) => {
-        if (token !== runToken) return;
-        if (els.modelFill) { els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = '100%'; }
-        setStep('model', 'done', T('proc.model_meta', { mb: file.meta }));
-      },
-      engineStart: (b) => {
-        if (token !== runToken) return;
-        setStep('engine', 'active', b === 'webgpu' ? 'WebGPU…' : 'WebAssembly…');
-      },
+        },
+        engineStart: (b) => {
+          if (token !== runToken) return;
+          setStep('engine', 'active', b === 'webgpu' ? 'WebGPU…' : 'WebAssembly…');
+        },
       });
     } else if (els.modelFill) {
       els.modelFill.classList.remove('indeterminate'); els.modelFill.style.width = '100%';
@@ -627,103 +902,40 @@ async function startUpscale() {
 
     // 3. Tile inference
     setStep('up', 'active', T('proc.tile', { done: 0, total }));
-    const dest = document.createElement('canvas');
-    dest.width = outW; dest.height = outH;
-    const dctx = dest.getContext('2d');
-    if (!dctx) throw new Error('canvas-2d');
-    const f = targetScale / 4; // 1 for 4x, 0.5 for 2x
-
     updateUpMeta = () => {
       if (!els.stepUpMeta) return;
       els.stepUpMeta.textContent = `${T('proc.tile', { done, total })} · ${fmtSec(performance.now() - t0)}s`;
     };
 
-    for (let ti = 0; ti < tiles.length; ti++) {
-      const tile = tiles[ti];
-      if (token !== runToken) throw new DOMException('Aborted', 'AbortError');
-
-      const rgbOut = await inferTile(eng, tile, c.rgbPlane, W, false);
-      let alphaOut = null;
-      if (c.hasAlpha) alphaOut = await inferTile(eng, tile, c.alphaPlane, W, true);
-
-      if (token !== runToken) {
-        try { rgbOut.tensor.dispose?.(); } catch (e) { /* ignore */ }
-        try { alphaOut?.tensor.dispose?.(); } catch (e) { /* ignore */ }
-        throw new DOMException('Aborted', 'AbortError');
-      }
-
-      const coreW4 = (tile.x1 - tile.x0) * 4;
-      const coreH4 = (tile.y1 - tile.y0) * 4;
-      const ox = (tile.x0 - tile.ex0) * 4;
-      const oy = (tile.y0 - tile.ey0) * 4;
-      const tw = rgbOut.w;
-      const th = rgbOut.h;
-      const rdata = rgbOut.data;
-      const planeSize = tw * th;
-      const adata = alphaOut ? alphaOut.data : null;
-
-      const img = new ImageData(coreW4, coreH4);
-      const d = img.data;
-      let di = 0;
-      for (let yy = 0; yy < coreH4; yy++) {
-        const rowBase = (yy + oy) * tw + ox;
-        for (let xx = 0; xx < coreW4; xx++) {
-          const si = rowBase + xx;
-          let r = clamp01(rdata[si]);
-          let g = clamp01(rdata[planeSize + si]);
-          let b = clamp01(rdata[2 * planeSize + si]);
-          let a = 1;
-          if (adata) {
-            a = clamp01(adata[si]);
-            // r,g,b were inferred composited on white — un-premultiply
-            if (a > 0.02) {
-              const inv = 1 - a;
-              r = clamp01((r - inv) / a);
-              g = clamp01((g - inv) / a);
-              b = clamp01((b - inv) / a);
-            }
-          }
-          d[di] = to8(r); d[di + 1] = to8(g); d[di + 2] = to8(b); d[di + 3] = to8(a);
-          di += 4;
-        }
-      }
-
-      try { rgbOut.tensor.dispose?.(); } catch (e) { /* ignore */ }
-      try { alphaOut?.tensor.dispose?.(); } catch (e) { /* ignore */ }
-
-      if (f === 1) {
-        dctx.putImageData(img, tile.x0 * 4, tile.y0 * 4);
-      } else {
-        const tmp = document.createElement('canvas');
-        tmp.width = coreW4; tmp.height = coreH4;
-        tmp.getContext('2d').putImageData(img, 0, 0);
-        dctx.imageSmoothingEnabled = true;
-        dctx.imageSmoothingQuality = 'high';
-        dctx.drawImage(tmp, 0, 0, coreW4, coreH4, tile.x0 * targetScale, tile.y0 * targetScale, coreW4 * f, coreH4 * f);
-      }
-
-      done += passes;
-      if (els.upFill) els.upFill.style.width = Math.round((done / total) * 100) + '%';
-      updateUpMeta();
-      // Let the UI paint between tiles
-      await sleep(0);
-    }
+    const up = await upscalePixels(c, targetScale, {
+      shouldAbort: () => token !== runToken,
+      onProgress: (d, t, ms) => {
+        if (token !== runToken) return;
+        done = d;
+        if (els.upFill) els.upFill.style.width = Math.round((done / total) * 100) + '%';
+        if (els.stepUpMeta) els.stepUpMeta.textContent = `${T('proc.tile', { done, total })} · ${fmtSec(ms)}s`;
+      },
+    });
 
     if (token !== runToken) throw new DOMException('Aborted', 'AbortError');
-    const ms = performance.now() - t0;
     clearInterval(timer); timer = null;
 
     // Build preview URL for the result
-    const objectUrl = await new Promise((resolve) => dest.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : ''), 'image/png'));
+    const objectUrl = await new Promise((resolve) => up.canvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : ''), 'image/png'));
     result = {
-      canvas: dest, width: outW, height: outH, scale: targetScale,
-      sourceW: W, sourceH: H, ms, tiles: tiles.length,
+      canvas: up.canvas, width: outW, height: outH, scale: targetScale,
+      sourceW: W, sourceH: H, ms: up.ms, tiles: up.tiles,
       backend: eng.backend, objectUrl, hasAlpha: c.hasAlpha,
     };
     busy = false;
     setPanel('result');
     renderResult();
     requestAnimationFrame(layoutCompare);
+    track('upscale_complete', {
+      scale: targetScale, backend: eng.backend, source_width: W, source_height: H,
+      width: outW, height: outH, seconds: Number((up.ms / 1000).toFixed(1)), tiles: up.tiles,
+      mode: 'single', pro: !!pro.active,
+    });
   } catch (err) {
     if (timer) { clearInterval(timer); timer = null; }
     busy = false;
@@ -825,19 +1037,7 @@ async function downloadResult() {
   const mime = fmt === 'png' ? 'image/png' : fmt === 'jpeg' ? 'image/jpeg' : 'image/webp';
   const ext = fmt === 'png' ? 'png' : fmt === 'jpeg' ? 'jpg' : 'webp';
 
-  let source = result.canvas;
-  if (fmt === 'jpeg') {
-    // flatten transparency on white
-    const flat = document.createElement('canvas');
-    flat.width = result.width; flat.height = result.height;
-    const fx = flat.getContext('2d');
-    fx.fillStyle = '#ffffff';
-    fx.fillRect(0, 0, result.width, result.height);
-    fx.drawImage(result.canvas, 0, 0);
-    source = flat;
-  }
-
-  const blob = await new Promise((resolve) => source.toBlob(resolve, mime, fmt === 'png' ? undefined : q));
+  const blob = await encodeCanvas(result.canvas, fmt, q);
   if (!blob) { toast(T('err.run')); return; }
   const fname = `${baseName()}-${result.scale}x.${ext}`;
   const url = URL.createObjectURL(blob);
@@ -850,6 +1050,7 @@ async function downloadResult() {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   if (els.btnDownload) els.btnDownload.dataset.lastDownload = fname;
   toast(T('toast.saved', { name: fname }));
+  track('download_image', { format: fmt, width: result.width, height: result.height, scale: result.scale, pro: false });
 }
 
 /* ---------- error panel ---------- */
@@ -868,6 +1069,494 @@ function renderError() {
   if (els.errorTitle) els.errorTitle.textContent = (lastError.kind === 'run' || lastError.kind === 'engine') ? T('err.title') : T('err.placeholder_title');
   if (els.errorMsg) els.errorMsg.textContent = msg;
   if (els.btnRetry) els.btnRetry.hidden = !(lastError.retryable && current);
+}
+
+/* ==========================================================
+   UpscaleNest Pro: license (Gumroad), tabs, batch upscale + ZIP
+   ========================================================== */
+
+/* ---------- Pro license (Gumroad) ---------- */
+function maskKey(key) {
+  const k = String(key || '');
+  if (k.length <= 8) return '••••';
+  return `${k.slice(0, 4)}…${k.slice(-4)}`;
+}
+
+function readStoredLicense() {
+  try {
+    const raw = localStorage.getItem(PRO_STORAGE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d && typeof d.key === 'string' && d.key && d.productId === GUMROAD_PRODUCT_ID) return d;
+  } catch (e) { /* corrupt or blocked storage */ }
+  return null;
+}
+
+function persistLicense() {
+  try {
+    localStorage.setItem(PRO_STORAGE_KEY, JSON.stringify({
+      key: pro.key, productId: GUMROAD_PRODUCT_ID, email: pro.email || '',
+      activatedAt: pro.activatedAt, checkedAt: pro.checkedAt,
+    }));
+  } catch (e) { /* private mode — Pro stays active for this tab only */ }
+}
+
+async function verifyLicenseWithGumroad(key) {
+  const body = new URLSearchParams();
+  body.set('product_id', GUMROAD_PRODUCT_ID);
+  body.set('license_key', key);
+  body.set('increment_uses_count', 'false');
+  const res = await fetch(GUMROAD_VERIFY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  return { status: res.status, data };
+}
+
+function licensePurchaseProblem(p) {
+  if (!p) return null;
+  if (p.refunded) return 'This license was refunded and is no longer active.';
+  if (p.chargebacked) return 'This license was charged back and is no longer active.';
+  if (p.disputed) return 'This license is under a payment dispute and is not active.';
+  if (p.product_id && p.product_id !== GUMROAD_PRODUCT_ID) return 'This key belongs to a different product.';
+  return null;
+}
+
+function setLicenseStatus(message, kind) {
+  if (!els.licenseStatus) return;
+  els.licenseStatus.textContent = message || '';
+  els.licenseStatus.className = 'license-status' + (kind ? ' is-' + kind : '');
+}
+
+function applyProState() {
+  const on = !!pro.active;
+  document.body.classList.toggle('pro-active', on);
+  if (els.batchLocked) els.batchLocked.hidden = on;
+  if (els.batchApp) els.batchApp.hidden = !on;
+  if (els.batchProPill) {
+    els.batchProPill.textContent = on ? T('batch.unlocked') : 'Pro';
+    els.batchProPill.classList.toggle('is-unlocked', on);
+  }
+  if (els.proState) els.proState.classList.toggle('is-active', on);
+  if (els.proStateText) {
+    els.proStateText.textContent = on ? T('pro.state_active', { key: maskKey(pro.key) }) : T('pro.state_inactive');
+  }
+  if (els.proActivateBtn) els.proActivateBtn.textContent = on ? T('pro.manage') : T('pro.activate_btn');
+  if (els.modalActivate) els.modalActivate.hidden = on;
+  if (els.modalActive) els.modalActive.hidden = !on;
+  if (els.modalActiveKey) {
+    els.modalActiveKey.textContent = on
+      ? `License: ${maskKey(pro.key)}${pro.email ? ' · ' + pro.email : ''}${pro.activatedAt ? ' · activated ' + new Date(pro.activatedAt).toLocaleDateString() : ''}`
+      : '';
+  }
+  updateBatchUI();
+  renderBatchList();
+}
+
+async function activateLicense(rawKey) {
+  const key = String(rawKey || '').trim();
+  if (!key) { setLicenseStatus('Paste your Gumroad license key first.', 'error'); return; }
+  if (key.length < 8) { setLicenseStatus('That doesn’t look like a Gumroad license key. Paste the full key from your receipt.', 'error'); return; }
+  setLicenseStatus('Verifying your license with Gumroad…', 'pending');
+  if (els.btnActivate) els.btnActivate.disabled = true;
+  try {
+    const { data } = await verifyLicenseWithGumroad(key);
+    if (data && data.success === true) {
+      const p = data.purchase || {};
+      const problem = licensePurchaseProblem(p);
+      if (problem) {
+        setLicenseStatus(problem, 'error');
+        track('pro_activate', { result: 'inactive' });
+        return;
+      }
+      const now = Date.now();
+      pro = { active: true, key, email: p.email || '', activatedAt: now, checkedAt: now };
+      persistLicense();
+      applyProState();
+      setLicenseStatus('Pro unlocked on this browser. Batch upscaling, custom sizes and ZIP export are ready.', 'success');
+      toast(T('batch.unlocked'));
+      track('pro_activate', { result: 'success' });
+      if (els.licenseKeyInput) els.licenseKeyInput.value = '';
+    } else {
+      setLicenseStatus('That license key wasn’t recognized for UpscaleNest Pro. Check for typos and paste the key from your Gumroad receipt.', 'error');
+      track('pro_activate', { result: 'invalid' });
+    }
+  } catch (err) {
+    setLicenseStatus('Couldn’t reach Gumroad to verify the key. Check your connection and try again.', 'error');
+    track('pro_activate', { result: 'error' });
+  } finally {
+    if (els.btnActivate) els.btnActivate.disabled = false;
+  }
+}
+
+function deactivatePro(silent) {
+  pro = { active: false, key: '', email: '', activatedAt: 0, checkedAt: 0 };
+  try { localStorage.removeItem(PRO_STORAGE_KEY); } catch (e) { /* ignore */ }
+  applyProState();
+  setLicenseStatus('', '');
+  if (!silent) {
+    toast('Pro deactivated on this browser.');
+    track('pro_deactivate', {});
+  }
+}
+
+async function revalidateLicense() {
+  if (!pro.active || revalidatedThisLoad) return;
+  revalidatedThisLoad = true;
+  try {
+    const { data } = await verifyLicenseWithGumroad(pro.key);
+    if (data && data.success === true) {
+      const problem = licensePurchaseProblem(data.purchase || {});
+      if (problem) { deactivatePro(true); toast(problem); return; }
+      pro.checkedAt = Date.now();
+      persistLicense();
+    } else if (data && data.success === false) {
+      deactivatePro(true);
+      toast('This Pro license is no longer valid. Please check your Gumroad receipt.');
+    }
+  } catch (e) { /* offline — keep the locally verified license */ }
+}
+
+function initPro() {
+  const stored = readStoredLicense();
+  if (stored) {
+    pro = { active: true, key: stored.key, email: stored.email || '', activatedAt: stored.activatedAt || 0, checkedAt: stored.checkedAt || 0 };
+  }
+  applyProState();
+  if (pro.active && Date.now() - (pro.checkedAt || 0) > PRO_RECHECK_MS) revalidateLicense();
+}
+
+function openProModal(source) {
+  if (!els.proModal) return;
+  if (source) track('pro_gate_click', { location: source });
+  els.proModal.hidden = false;
+  requestAnimationFrame(() => els.proModal.classList.add('open'));
+  document.body.classList.add('modal-open');
+  setLicenseStatus('', '');
+  if (!pro.active && els.licenseKeyInput) setTimeout(() => { try { els.licenseKeyInput.focus(); } catch (e) { /* noop */ } }, 60);
+  applyProState();
+}
+
+function closeProModal() {
+  if (!els.proModal) return;
+  els.proModal.classList.remove('open');
+  els.proModal.hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+/* ---------- Mode tabs (single / batch) ---------- */
+function setMode(m) {
+  mode = m === 'batch' ? 'batch' : 'single';
+  const single = mode === 'single';
+  if (els.tabSingle) {
+    els.tabSingle.classList.toggle('is-active', single);
+    els.tabSingle.setAttribute('aria-selected', String(single));
+  }
+  if (els.tabBatch) {
+    els.tabBatch.classList.toggle('is-active', !single);
+    els.tabBatch.setAttribute('aria-selected', String(!single));
+  }
+  if (els.paneSingle) els.paneSingle.hidden = !single;
+  if (els.paneBatch) els.paneBatch.hidden = single;
+  if (!single && !pro.active) track('pro_gate_click', { location: 'batch_tab' });
+  if (!single) { updateBatchUI(); renderBatchList(); }
+}
+
+/* ---------- Batch upscale (Pro) ---------- */
+function batchChipLabel(status) {
+  const map = { waiting: 'batch.chip_waiting', processing: 'batch.chip_processing', done: 'batch.chip_done', error: 'batch.chip_error', cancelled: 'batch.chip_cancelled' };
+  return T(map[status] || 'batch.chip_waiting');
+}
+
+function syncBatchCustom() {
+  if (!els.batchSize || !els.batchCustom) return;
+  els.batchCustom.hidden = els.batchSize.value !== 'custom';
+}
+
+function syncBatchQuality() {
+  if (!els.batchFormat) return;
+  const fmt = els.batchFormat.value;
+  if (els.batchQualityWrap) els.batchQualityWrap.hidden = fmt === 'png';
+  if (els.batchQualityVal && els.batchQuality) els.batchQualityVal.textContent = els.batchQuality.value + '%';
+}
+
+async function addBatchFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (!pro.active) { openProModal('batch'); return; }
+  let skipped = 0, over = 0, added = 0;
+  for (const f of files) {
+    const type = (f.type || '').toLowerCase();
+    if (!ACCEPTED.includes(type) || f.size > MAX_FILE_MB * 1024 * 1024) { skipped++; continue; }
+    if (batch.items.length >= BATCH_LIMIT) { over++; continue; }
+    const it = {
+      id: ++batch.seq, file: f, name: f.name || 'image', typeLabel: typeLabelOf(f), size: f.size,
+      width: 0, height: 0, status: 'waiting', thumbUrl: '', outBlob: null, outName: '', outW: 0, outH: 0,
+      outLabel: '', outScale: 0, errorKey: '',
+    };
+    try { it.thumbUrl = URL.createObjectURL(f); } catch (e) { it.thumbUrl = ''; }
+    batch.items.push(it);
+    added++;
+    try {
+      const bmp = await decodeBitmap(f);
+      it.width = bmp.width || bmp.naturalWidth;
+      it.height = bmp.height || bmp.naturalHeight;
+      try { bmp.close?.(); } catch (e) { /* ignore */ }
+    } catch (e) {
+      it.status = 'error'; it.errorKey = 'batch.err_decode';
+    }
+  }
+  batch.finished = false;
+  renderBatchList(); updateBatchUI();
+  if (added) {
+    toast(T('batch.added_toast', { n: added }));
+    track('batch_add_files', { count: added, total: batch.items.length, pro: !!pro.active });
+  }
+  if (over) toast(T('batch.over_toast', { max: BATCH_LIMIT, over }));
+  if (skipped) toast(T('batch.skip_toast', { n: skipped }));
+}
+
+function renderBatchList() {
+  if (!els.batchList) return;
+  if (!batch.items.length) { els.batchList.innerHTML = ''; return; }
+  els.batchList.innerHTML = batch.items.map((it) => {
+    let meta = '';
+    if (it.status === 'done') {
+      meta = T('batch.meta_done', {
+        sw: it.width, sh: it.height, dw: it.outW, dh: it.outH,
+        label: it.outLabel || `${it.outScale}x`, size: fmtBytes(it.outBlob ? it.outBlob.size : 0),
+      });
+    } else if (it.status === 'error') {
+      meta = T(it.errorKey || 'batch.err_decode');
+    } else if (it.width) {
+      meta = T('batch.meta_wait', { w: it.width, h: it.height, fmt: it.typeLabel, size: fmtBytes(it.size) });
+    } else {
+      meta = `${it.typeLabel} · ${fmtBytes(it.size)}`;
+    }
+    const chip = batchChipLabel(it.status);
+    return '<li class="batch-item" data-status="' + it.status + '" data-id="' + it.id + '">' +
+      (it.thumbUrl ? '<img class="batch-thumb" src="' + it.thumbUrl + '" alt="" />' : '<span class="batch-thumb"></span>') +
+      '<div class="batch-info"><div class="batch-name">' + escapeHtml(it.name) + '</div><div class="batch-meta">' + escapeHtml(meta) + '</div></div>' +
+      '<div class="batch-item-actions"><span class="batch-chip" data-chip="' + it.status + '">' + escapeHtml(chip) + '</span></div>' +
+      '</li>';
+  }).join('');
+}
+
+function updateBatchUI() {
+  const n = batch.items.length;
+  const doneCount = batch.items.filter((it) => it.status === 'done').length;
+  const running = batch.running;
+  if (els.btnBatchGo) els.btnBatchGo.disabled = running || n === 0;
+  if (els.btnBatchClear) els.btnBatchClear.disabled = running || n === 0;
+  if (els.btnBatchCancel) els.btnBatchCancel.hidden = !running;
+  if (els.batchProgress) els.batchProgress.hidden = !(running || (batch.finished && doneCount > 0));
+  if (els.btnBatchZip) {
+    els.btnBatchZip.hidden = running || doneCount === 0;
+    els.btnBatchZip.disabled = running || doneCount === 0;
+    els.btnBatchZip.textContent = `${T('batch.zip')} (${doneCount})`;
+  }
+  if (els.batchProgressText && !running && batch.finished && doneCount > 0) {
+    els.batchProgressText.textContent = T('batch.zip_note', { fmt: (batch.fmt || 'png').toUpperCase() });
+  }
+  syncBatchCustom();
+  syncBatchQuality();
+}
+
+/* Decides the inference scale and optional custom long side for one batch item. */
+function batchPlan(it, sizeMode) {
+  const W = it.width, H = it.height;
+  const longSide = Math.max(W, H);
+  const fits4 = W * 4 <= MAX_OUT_SIDE && H * 4 <= MAX_OUT_SIDE && W * H * 16 <= MAX_OUT_PIXELS;
+  const fits2 = W * 2 <= MAX_OUT_SIDE && H * 2 <= MAX_OUT_SIDE && W * H * 4 <= MAX_OUT_PIXELS;
+  if (!W || !H || !fits2) return { error: 'batch.err_too_big' };
+  if (sizeMode === '2') return { scale: 2, outLong: null, outLabel: '2x', outScale: 2 };
+  if (sizeMode !== 'custom') {
+    if (fits4) return { scale: 4, outLong: null, outLabel: '4x', outScale: 4 };
+    return { scale: 2, outLong: null, outLabel: '2x', outScale: 2 };
+  }
+  const coreScale = fits4 ? 4 : 2;
+  const areaFactor = Math.sqrt(MAX_OUT_PIXELS / (W * H));
+  const maxFactor = Math.min(coreScale, areaFactor, MAX_OUT_SIDE / longSide);
+  const minLong = longSide;
+  const maxLong = Math.max(minLong, Math.floor(longSide * maxFactor));
+  const req = Math.round(Number(els.batchLong ? els.batchLong.value : 2048) || 2048);
+  const target = Math.max(minLong, Math.min(maxLong, req));
+  return { scale: coreScale, outLong: target, outLabel: `${target}w`, outScale: target / longSide };
+}
+
+function uniqueBatchName(name, used) {
+  if (!used.has(name)) { used.add(name); return name; }
+  const m = /^(.*?)(\.[^.]+)$/.exec(name);
+  let i = 2;
+  while (true) {
+    const n = m ? `${m[1]}-${i}${m[2]}` : `${name}-${i}`;
+    if (!used.has(n)) { used.add(n); return n; }
+    i++;
+  }
+}
+
+function clearBatch() {
+  if (batch.running) return;
+  batch.runId++;
+  for (const it of batch.items) { try { if (it.thumbUrl) URL.revokeObjectURL(it.thumbUrl); } catch (e) { /* ignore */ } }
+  batch.items = [];
+  batch.finished = false;
+  renderBatchList();
+  updateBatchUI();
+}
+
+function cancelBatch() {
+  if (!batch.running) return;
+  batch.abort = true;
+  if (els.btnBatchCancel) els.btnBatchCancel.disabled = true;
+}
+
+async function runBatch() {
+  if (!pro.active) { openProModal('batch'); return; }
+  if (batch.running) return;
+  const queue = batch.items.filter((it) => it.status === 'waiting' || it.status === 'cancelled');
+  if (!queue.length) {
+    if (!batch.items.length) toast(T('batch.empty_toast'));
+    return;
+  }
+  const sizeMode = els.batchSize ? els.batchSize.value : '4';
+  const fmt = els.batchFormat ? els.batchFormat.value : 'png';
+  const q = els.batchQuality ? Math.max(0.5, Math.min(1, Number(els.batchQuality.value) / 100)) : 0.92;
+  batch.fmt = fmt;
+  batch.running = true; batch.abort = false; batch.finished = false;
+  const myRun = ++batch.runId;
+  const t0 = performance.now();
+  let okCount = 0, failCount = 0, cancelled = 0;
+
+  if (els.batchProgress) els.batchProgress.hidden = false;
+  if (els.batchFill) els.batchFill.style.width = '0%';
+  if (els.btnBatchCancel) els.btnBatchCancel.disabled = false;
+  updateBatchUI();
+  renderBatchList();
+  track('batch_start', { file_count: queue.length, scale: sizeMode, format: fmt, pro: true });
+
+  const setProgressText = (txt) => { if (els.batchProgressText) els.batchProgressText.textContent = txt; };
+
+  try {
+    if (!engine) {
+      engineState = 'loading'; updateEngineLine();
+      await ensureEngine({});
+    }
+    const usedNames = new Set();
+    for (let qi = 0; qi < queue.length; qi++) {
+      const it = queue[qi];
+      if (myRun !== batch.runId || batch.abort) break;
+      it.status = 'processing'; it.errorKey = '';
+      renderBatchList();
+      setProgressText(T('batch.progress', { i: qi + 1, n: queue.length, name: it.name }));
+      let bitmap = null;
+      try {
+        bitmap = await decodeBitmap(it.file);
+        const src = await analyzeSource(bitmap);
+        it.width = src.width; it.height = src.height;
+        try { bitmap.close?.(); } catch (e) { /* ignore */ }
+        bitmap = null;
+
+        const plan = batchPlan(it, sizeMode);
+        if (plan.error) { it.status = 'error'; it.errorKey = plan.error; failCount++; renderBatchList(); continue; }
+
+        const up = await upscalePixels(src, plan.scale, {
+          shouldAbort: () => batch.abort || myRun !== batch.runId,
+          onProgress: (d, t) => setProgressText(T('batch.progress_tile', { i: qi + 1, n: queue.length, done: d, total: t })),
+        });
+        const final = plan.outLong ? resampleCanvas(up.canvas, plan.outLong) : { canvas: up.canvas, width: up.width, height: up.height };
+        const blob = await encodeCanvas(final.canvas, fmt, q);
+        if (!blob) throw new Error('encode');
+
+        const ext = fmt === 'png' ? 'png' : fmt === 'jpeg' ? 'jpg' : 'webp';
+        const base = (it.name || 'image').replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').slice(0, 60) || 'image';
+        it.outName = uniqueBatchName(`${base}-${plan.outLabel}.${ext}`, usedNames);
+        it.outBlob = blob; it.outW = final.width; it.outH = final.height;
+        it.outLabel = plan.outLabel; it.outScale = plan.outScale;
+        it.status = 'done'; okCount++;
+      } catch (err) {
+        if (bitmap) { try { bitmap.close?.(); } catch (e) { /* ignore */ } }
+        if (err && (err.name === 'AbortError' || err.message === 'AbortError')) {
+          it.status = 'cancelled'; cancelled++;
+        } else if (err && err.kind === 'too_big') {
+          it.status = 'error'; it.errorKey = 'batch.err_too_big'; failCount++;
+        } else {
+          it.status = 'error'; it.errorKey = 'batch.err_engine'; failCount++;
+          console.warn('[UpscaleNest] batch item failed:', err);
+        }
+      }
+      if (myRun === batch.runId && els.batchFill) {
+        const finished = batch.items.filter((x) => x.status === 'done' || x.status === 'error' || x.status === 'cancelled').length;
+        els.batchFill.style.width = Math.round((finished / Math.max(1, batch.items.length)) * 100) + '%';
+      }
+      renderBatchList();
+      updateBatchUI();
+      await sleep(0);
+    }
+  } catch (err) {
+    console.warn('[UpscaleNest] batch failed:', err);
+    toast(T('batch.err_engine'));
+  }
+
+  if (myRun === batch.runId) {
+    const wasAborted = batch.abort;
+    batch.running = false;
+    batch.finished = !wasAborted;
+    batch.abort = false;
+    if (els.batchFill && !wasAborted) els.batchFill.style.width = '100%';
+    const secs = Number(((performance.now() - t0) / 1000).toFixed(1));
+    if (wasAborted) toast(T('batch.cancelled_toast', { done: okCount }));
+    else if (failCount === 0 && cancelled === 0) toast(T('batch.done_all_toast', { done: okCount }));
+    else toast(T('batch.done_partial_toast', { done: okCount, failed: failCount }));
+    track('batch_complete', {
+      file_count: queue.length, done: okCount, failed_count: failCount, cancelled_count: cancelled,
+      scale: sizeMode, format: fmt, seconds: secs, pro: true,
+    });
+    updateBatchUI();
+    renderBatchList();
+  }
+}
+
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+async function downloadBatchZip() {
+  if (!pro.active) { openProModal('batch'); return; }
+  const done = batch.items.filter((it) => it.status === 'done' && it.outBlob);
+  if (!done.length) { toast(T('batch.no_items_toast')); return; }
+  try {
+    const entries = [];
+    for (const it of done) {
+      entries.push({ name: it.outName, data: new Uint8Array(await it.outBlob.arrayBuffer()) });
+    }
+    const manifest = {
+      tool: 'UpscaleNest Pro',
+      createdAt: new Date().toISOString(),
+      format: batch.fmt,
+      files: done.map((it) => ({ name: it.outName, source: it.name, width: it.outW, height: it.outH, size: it.outLabel })),
+    };
+    entries.push({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+    const zipBytes = await buildZip(entries);
+    const zipBlob = new Blob([zipBytes], { type: 'application/zip' });
+    const url = URL.createObjectURL(zipBlob);
+    const zipName = 'upscalenest-batch.zip';
+    triggerDownload(url, zipName);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    track('batch_zip_download', { file_count: done.length, bytes: zipBytes.length, format: batch.fmt, pro: true });
+    toast(T('batch.zip_saved', { name: zipName, n: done.length }));
+  } catch (err) {
+    console.warn('[UpscaleNest] zip failed:', err);
+    toast(T('batch.err_engine'));
+  }
 }
 
 /* ---------- events ---------- */
@@ -912,6 +1601,7 @@ function bind() {
     if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
     e.preventDefault(); dragDepth++; document.body.classList.add('dragging');
     els.dropzone?.classList.add('dragover');
+    if (mode === 'batch') els.batchDrop?.classList.add('dragover');
   });
   window.addEventListener('dragover', (e) => {
     if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
@@ -921,14 +1611,16 @@ function bind() {
   window.addEventListener('dragleave', (e) => {
     if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
     dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0) { document.body.classList.remove('dragging'); els.dropzone?.classList.remove('dragover'); }
+    if (dragDepth === 0) { document.body.classList.remove('dragging'); els.dropzone?.classList.remove('dragover'); els.batchDrop?.classList.remove('dragover'); }
   });
   window.addEventListener('drop', (e) => {
     if (!e.dataTransfer) return;
     e.preventDefault();
-    dragDepth = 0; document.body.classList.remove('dragging'); els.dropzone?.classList.remove('dragover');
+    dragDepth = 0; document.body.classList.remove('dragging'); els.dropzone?.classList.remove('dragover'); els.batchDrop?.classList.remove('dragover');
     const files = Array.from(e.dataTransfer.files || []);
-    if (files.length) acceptFile(files[0]);
+    if (!files.length) return;
+    if (mode === 'batch') { addBatchFiles(files); return; }
+    acceptFile(files[0]);
   });
 
   // Paste
@@ -971,6 +1663,50 @@ function bind() {
 
   window.addEventListener('resize', () => { if (panelState === 'result') layoutCompare(); });
 
+  // Mode tabs (single image / batch)
+  if (els.tabSingle) els.tabSingle.addEventListener('click', () => setMode('single'));
+  if (els.tabBatch) els.tabBatch.addEventListener('click', () => setMode('batch'));
+
+  // Batch panel
+  if (els.btnBatchChoose) els.btnBatchChoose.addEventListener('click', (e) => { e.stopPropagation(); els.batchInput?.click(); });
+  if (els.batchDrop) {
+    els.batchDrop.addEventListener('click', (e) => { if (e.target !== els.btnBatchChoose) els.batchInput?.click(); });
+    els.batchDrop.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.batchInput?.click(); }
+    });
+  }
+  if (els.batchInput) els.batchInput.addEventListener('change', () => {
+    const files = Array.from(els.batchInput.files || []);
+    if (files.length) addBatchFiles(files);
+    els.batchInput.value = '';
+  });
+  if (els.btnBatchClear) els.btnBatchClear.addEventListener('click', clearBatch);
+  if (els.batchSize) els.batchSize.addEventListener('change', syncBatchCustom);
+  if (els.batchFormat) els.batchFormat.addEventListener('change', syncBatchQuality);
+  if (els.batchQuality) els.batchQuality.addEventListener('input', syncBatchQuality);
+  if (els.btnBatchGo) els.btnBatchGo.addEventListener('click', runBatch);
+  if (els.btnBatchCancel) els.btnBatchCancel.addEventListener('click', cancelBatch);
+  if (els.btnBatchZip) els.btnBatchZip.addEventListener('click', downloadBatchZip);
+
+  // Pro license modal and CTAs
+  document.querySelectorAll('[data-open-pro]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    openProModal(btn.id === 'batchActivate' ? 'batch_locked' : 'section');
+  }));
+  document.querySelectorAll('[data-pro-buy]').forEach((a) => a.addEventListener('click', () => {
+    track('pro_cta_click', { placement: a.dataset.proBuy || 'unknown' });
+  }));
+  if (els.btnProClose) els.btnProClose.addEventListener('click', closeProModal);
+  if (els.proModal) els.proModal.addEventListener('click', (e) => { if (e.target === els.proModal) closeProModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.proModal && !els.proModal.hidden) closeProModal();
+  });
+  if (els.btnActivate) els.btnActivate.addEventListener('click', () => activateLicense(els.licenseKeyInput ? els.licenseKeyInput.value : ''));
+  if (els.licenseKeyInput) els.licenseKeyInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); activateLicense(els.licenseKeyInput.value); }
+  });
+  if (els.btnDeactivate) els.btnDeactivate.addEventListener('click', () => deactivatePro(false));
+
   // Mobile nav
   if (els.navToggle) els.navToggle.addEventListener('click', () => {
     const open = els.siteNav.classList.toggle('open');
@@ -984,6 +1720,9 @@ function bind() {
     if (panelState === 'result') renderResult();
     if (panelState === 'error') renderError();
     if (panelState === 'processing' && els.procTitle) els.procTitle.textContent = T('proc.title');
+    applyProState();
+    updateBatchUI();
+    renderBatchList();
   });
 }
 
@@ -993,6 +1732,13 @@ function init() {
   setPanel('idle');
   setSplit(50);
   if (els.qualityRange && els.qualityVal) els.qualityVal.textContent = els.qualityRange.value + '%';
+  initPro();
+  setMode('single');
+  syncBatchCustom();
+  syncBatchQuality();
+  updateBatchUI();
+  renderBatchList();
+  window.__ULESCALENEST__ = { get pro() { return pro; }, get mode() { return mode; }, get batchItems() { return batch.items.length; } };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Google Consent Mode v2 + Google tag (gtag.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+    wait_for_update: 500
+  });
+  try {
+    if (localStorage.getItem('upscalenest_consent') === 'granted') {
+      gtag('consent', 'update', { analytics_storage: 'granted' });
+    }
+  } catch (e) {}
+  gtag('js', new Date());
+  gtag('config', 'G-K6XWZ07ZSF');
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K6XWZ07ZSF"></script>
 <title>About — UpscaleNest</title>
 <meta name="description" content="About UpscaleNest: a free, private AI image upscaler that runs 100% in your browser with Real-ESRGAN general-x4v3, its technology, licences and honest limits." />
 <link rel="canonical" href="https://upscalenest.runlocaltools.com/about.html" />
@@ -111,7 +131,7 @@
       <h2>Roadmap</h2>
       <ul>
         <li>English, Korean, Japanese, Spanish and German interface (available today through the language menu).</li>
-        <li><strong>UpscaleNest Pro (planned, $9 one-time):</strong> batch upscaling with ZIP download, the higher-quality Real-ESRGAN x4plus model with 8× output, a large-input multi-tile engine, before/after batch export and an offline PWA pack. It is not on sale yet; the free upscaler stays free and unlimited.</li>
+        <li><strong>UpscaleNest Pro ($9 one-time, lifetime license):</strong> batch upscaling of up to 30 images with one ZIP download, batch format conversion (PNG, JPG or WebP) and a custom output-size preset. It is sold on Gumroad and verified with Gumroad’s license API; the free single-image upscaler stays free and unlimited.</li>
       </ul>
 
       <h2>Source and contact</h2>
@@ -142,6 +162,11 @@
           <a href="faq.html" data-i18n="footer.faq">FAQ</a>
           <a href="about.html" data-i18n="footer.about">About</a>
           <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <h4 style="margin-top:14px" data-i18n="footer.guides">Guides</h4>
+          <a href="upscale-image-free.html" data-i18n="guide1.link">Upscale image free</a>
+          <a href="increase-image-resolution-local.html" data-i18n="guide2.link">Increase image resolution locally</a>
+          <a href="ai-photo-enhancer-no-upload.html" data-i18n="guide3.link">AI photo enhancer — no upload</a>
+          <a href="upscale-anime-illustration.html" data-i18n="guide4.link">Upscale anime &amp; illustration</a>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer.legal">Legal</h4>
@@ -168,5 +193,6 @@
 </footer>
 <script src="assets/i18n.js" defer></script>
 <script src="assets/site.js" defer></script>
+<script src="assets/consent.js" defer></script>
 </body>
 </html>

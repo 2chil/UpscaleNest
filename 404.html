@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Google Consent Mode v2 + Google tag (gtag.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+    wait_for_update: 500
+  });
+  try {
+    if (localStorage.getItem('upscalenest_consent') === 'granted') {
+      gtag('consent', 'update', { analytics_storage: 'granted' });
+    }
+  } catch (e) {}
+  gtag('js', new Date());
+  gtag('config', 'G-K6XWZ07ZSF');
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K6XWZ07ZSF"></script>
 <title>Page not found — UpscaleNest</title>
 <meta name="robots" content="noindex, follow" />
 <meta name="theme-color" content="#060a12" />
@@ -56,11 +76,12 @@
     </nav>
     <div class="footer-bottom" style="margin-top:0;border-top:0;padding-top:0">
       <span data-i18n="footer.copy">© 2026 UpscaleNest. Free and local.</span>
-      <span><a href="faq.html" data-i18n="footer.faq">FAQ</a> · <a href="about.html" data-i18n="footer.about">About</a> · <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a></span>
+      <span><a href="faq.html" data-i18n="footer.faq">FAQ</a> · <a href="about.html" data-i18n="footer.about">About</a> · <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a> · <a href="upscale-image-free.html">Free upscaling guide</a></span>
     </div>
   </div>
 </footer>
 <script src="assets/i18n.js" defer></script>
 <script src="assets/site.js" defer></script>
+<script src="assets/consent.js" defer></script>
 </body>
 </html>

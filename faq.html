@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Google Consent Mode v2 + Google tag (gtag.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+    wait_for_update: 500
+  });
+  try {
+    if (localStorage.getItem('upscalenest_consent') === 'granted') {
+      gtag('consent', 'update', { analytics_storage: 'granted' });
+    }
+  } catch (e) {}
+  gtag('js', new Date());
+  gtag('config', 'G-K6XWZ07ZSF');
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K6XWZ07ZSF"></script>
 <title>FAQ — UpscaleNest Free Local AI Image Upscaler</title>
 <meta name="description" content="Answers about UpscaleNest: price, privacy, how 2× and 4× upscaling works, the Real-ESRGAN model and licence, transparency, phones, offline use and limits." />
 <link rel="canonical" href="https://upscalenest.runlocaltools.com/faq.html" />
@@ -43,12 +63,13 @@
         { "@type": "Question", "name": "What is the difference between 2× and 4×?", "acceptedAnswer": { "@type": "Answer", "text": "The model is natively 4×. 2× runs the same 4× model and then halves the result, which is quicker and smoother; 4× keeps the full neural detail for the sharpest output." } },
         { "@type": "Question", "name": "What output size and formats do I get?", "acceptedAnswer": { "@type": "Answer", "text": "Exactly 2× or 4× the original width and height — nothing is downscaled. You can export PNG, JPG or WebP, and the output limit is 24 megapixels (for example 6000 × 4000)." } },
         { "@type": "Question", "name": "Which AI model does it use, and what licence?", "acceptedAnswer": { "@type": "Answer", "text": "Real-ESRGAN general-x4v3 by Xintao Wang (BSD-3-Clause), converted to ONNX and run with onnxruntime-web (MIT). Both allow commercial use. The weights are identical to the official Real-ESRGAN release." } },
-        { "@type": "Question", "name": "Does it work offline?", "acceptedAnswer": { "@type": "Answer", "text": "After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. A full offline PWA mode is planned for Pro." } },
+        { "@type": "Question", "name": "Does it work offline?", "acceptedAnswer": { "@type": "Answer", "text": "After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. There is no offline app or PWA — the tool always runs in this tab." } },
         { "@type": "Question", "name": "Will it work on my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, in a modern mobile browser — but phones have less memory and usually no WebGPU yet, so small images (up to about 1 megapixel) work best. Desktop Chrome or Edge with WebGPU is fastest." } },
         { "@type": "Question", "name": "Can I use the results commercially?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The model licence (BSD-3-Clause) permits commercial use and the result is yours. Make sure you have the rights to the original photo." } },
         { "@type": "Question", "name": "Why is it slow on some computers?", "acceptedAnswer": { "@type": "Answer", "text": "Without WebGPU the model runs on the CPU through WebAssembly on a single thread, which takes several times longer. A fast GPU with WebGPU processes a 512 × 512 image in under a second." } },
         { "@type": "Question", "name": "Does it keep transparency in PNG files?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. For images with transparency the model also upscales the alpha channel, and the PNG export keeps it. JPG exports fill transparent areas with white." } },
-        { "@type": "Question", "name": "Is it good for faces, text or scanned documents?", "acceptedAnswer": { "@type": "Answer", "text": "It is tuned for photos, artwork and product images. AI upscaling invents plausible detail, so faces can be over-smoothed and small text can be distorted. Do not use it as evidence or for records — keep the original." } }
+        { "@type": "Question", "name": "Is it good for faces, text or scanned documents?", "acceptedAnswer": { "@type": "Answer", "text": "It is tuned for photos, artwork and product images. AI upscaling invents plausible detail, so faces can be over-smoothed and small text can be distorted. Do not use it as evidence or for records — keep the original." } },
+        { "@type": "Question", "name": "What is UpscaleNest Pro and how much does it cost?", "acceptedAnswer": { "@type": "Answer", "text": "UpscaleNest Pro is an optional one-time $9 lifetime license. It adds batch upscaling of up to 30 images with one ZIP download, batch format conversion (PNG, JPG or WebP) and a custom output-size preset. The free single-image upscaler stays free and unlimited. After buying on Gumroad you receive a license key by email and on your receipt; open the Pro section and paste it to unlock Pro in that browser." } }
       ]
     }
   ]
@@ -98,12 +119,13 @@
         <details class="faq-item" data-faq-q="4"><summary><span class="faq-q-text">What is the difference between 2× and 4×?</span></summary><div class="faq-a"><p>The model is natively 4×. 2× runs the same 4× model and then halves the result, which is quicker and smoother; 4× keeps the full neural detail for the sharpest output.</p></div></details>
         <details class="faq-item" data-faq-q="5"><summary><span class="faq-q-text">What output size and formats do I get?</span></summary><div class="faq-a"><p>Exactly 2× or 4× the original width and height — nothing is downscaled. You can export PNG, JPG or WebP, and the output limit is 24 megapixels (for example 6000 × 4000).</p></div></details>
         <details class="faq-item" data-faq-q="6"><summary><span class="faq-q-text">Which AI model does it use, and what licence?</span></summary><div class="faq-a"><p>Real-ESRGAN general-x4v3 by Xintao Wang (BSD-3-Clause), converted to ONNX and run with onnxruntime-web (MIT). Both allow commercial use. The weights are identical to the official Real-ESRGAN release.</p></div></details>
-        <details class="faq-item" data-faq-q="7"><summary><span class="faq-q-text">Does it work offline?</span></summary><div class="faq-a"><p>After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. A full offline PWA mode is planned for Pro.</p></div></details>
+        <details class="faq-item" data-faq-q="7"><summary><span class="faq-q-text">Does it work offline?</span></summary><div class="faq-a"><p>After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. There is no offline app or PWA — the tool always runs in this tab.</p></div></details>
         <details class="faq-item" data-faq-q="8"><summary><span class="faq-q-text">Will it work on my phone?</span></summary><div class="faq-a"><p>Yes, in a modern mobile browser — but phones have less memory and usually no WebGPU yet, so small images (up to about 1 megapixel) work best. Desktop Chrome or Edge with WebGPU is fastest.</p></div></details>
         <details class="faq-item" data-faq-q="9"><summary><span class="faq-q-text">Can I use the results commercially?</span></summary><div class="faq-a"><p>Yes. The model licence (BSD-3-Clause) permits commercial use and the result is yours. Make sure you have the rights to the original photo.</p></div></details>
         <details class="faq-item" data-faq-q="10"><summary><span class="faq-q-text">Why is it slow on some computers?</span></summary><div class="faq-a"><p>Without WebGPU the model runs on the CPU through WebAssembly on a single thread (GitHub Pages cannot enable cross-origin isolation), which takes several times longer. A fast GPU with WebGPU processes a 512 × 512 image in under a second.</p></div></details>
         <details class="faq-item" data-faq-q="11"><summary><span class="faq-q-text">Does it keep transparency in PNG files?</span></summary><div class="faq-a"><p>Yes. For images with transparency the model also upscales the alpha channel, and the PNG export keeps it. JPG exports fill transparent areas with white; WebP keeps the alpha channel.</p></div></details>
         <details class="faq-item" data-faq-q="12"><summary><span class="faq-q-text">Is it good for faces, text or scanned documents?</span></summary><div class="faq-a"><p>It is tuned for photos, artwork and product images. AI upscaling invents plausible detail, so faces can be over-smoothed and small text can be distorted. Do not use it as evidence or for records — keep the original and use dedicated tools for documents.</p></div></details>
+        <details class="faq-item" data-faq-q="13"><summary><span class="faq-q-text">What is UpscaleNest Pro and how much does it cost?</span></summary><div class="faq-a"><p>UpscaleNest Pro is an optional one-time $9 lifetime license. It adds batch upscaling of up to 30 images with one ZIP download, batch format conversion (PNG, JPG or WebP) and a custom output-size preset. The free single-image upscaler stays free and unlimited. After buying on Gumroad you receive a license key by email and on your receipt; open the Pro section and paste it to unlock Pro in that browser.</p></div></details>
       </div>
       <p style="margin-top:28px"><a class="btn btn-primary btn-lg" href="index.html#tool" data-i18n="cta.btn">Upscale an image now</a></p>
     </div>
@@ -132,6 +154,11 @@
           <a href="faq.html" data-i18n="footer.faq">FAQ</a>
           <a href="about.html" data-i18n="footer.about">About</a>
           <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <h4 style="margin-top:14px" data-i18n="footer.guides">Guides</h4>
+          <a href="upscale-image-free.html" data-i18n="guide1.link">Upscale image free</a>
+          <a href="increase-image-resolution-local.html" data-i18n="guide2.link">Increase image resolution locally</a>
+          <a href="ai-photo-enhancer-no-upload.html" data-i18n="guide3.link">AI photo enhancer — no upload</a>
+          <a href="upscale-anime-illustration.html" data-i18n="guide4.link">Upscale anime &amp; illustration</a>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer.legal">Legal</h4>
@@ -158,5 +185,6 @@
 </footer>
 <script src="assets/i18n.js" defer></script>
 <script src="assets/site.js" defer></script>
+<script src="assets/consent.js" defer></script>
 </body>
 </html>

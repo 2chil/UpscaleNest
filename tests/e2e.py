@@ -36,9 +36,10 @@ import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
-from common import (Audit, Check, DL, FIX, ROOT, SHOTS, bicubic_reference, download, drop_file,  # noqa: E402
-                    img_info, panel, paste_file, reset_to_idle, run_upscale, serve, sharpness,
-                    text_of, visible, wait_ready, wait_result)
+from common import (ALLOWED_LOCAL_HOSTS, Audit, Check, DL, FIX, GA_ID, GUMROAD_PRODUCT_ID,  # noqa: E402
+                    GUMROAD_PRODUCT_URL, GUMROAD_VERIFY_URL, ROOT, SHOTS, bicubic_reference, download, drop_file,
+                    event_names, ga_entries, ga_events, img_info, install_stubs, panel, paste_file,
+                    reset_to_idle, run_upscale, serve, sharpness, text_of, visible, wait_ready, wait_result)
 
 LAUNCH_ARGS = [
     "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-features=Vulkan,WebGPU",
@@ -68,6 +69,7 @@ def main():
         # =====================================================================
         chk.section("A. Landing page structure & static checks (en)")
         ctx = browser.new_context(viewport=VIEWPORT, locale="en-US", accept_downloads=True)
+        install_stubs(ctx)
         pg = ctx.new_page()
         aud = Audit(pg, "main")
         pg.goto(f"{base}/index.html?backend=wasm&lang=en", wait_until="domcontentloaded")
@@ -95,19 +97,31 @@ def main():
         types = [n.get("@type") for n in ld["@graph"]]
         chk.ok("index JSON-LD has WebSite, WebApplication, FAQPage", types == ["WebSite", "WebApplication", "FAQPage"], str(types))
         faq_ld = [n for n in ld["@graph"] if n.get("@type") == "FAQPage"][0]
-        chk.ok("index FAQ JSON-LD has 8 Q&A", len(faq_ld["mainEntity"]) == 8, str(len(faq_ld["mainEntity"])))
-        chk.ok("WebApplication offer is free (price 0)",
-               [n for n in ld["@graph"] if n.get("@type") == "WebApplication"][0]["offers"]["price"] == "0")
+        chk.ok("index FAQ JSON-LD has 9 Q&A (incl. Pro)", len(faq_ld["mainEntity"]) == 9, str(len(faq_ld["mainEntity"])))
+        webapp = [n for n in ld["@graph"] if n.get("@type") == "WebApplication"][0]
+        offers = webapp["offers"]
+        chk.ok("WebApplication offers: free ($0) + Pro ($9 Gumroad)",
+               isinstance(offers, list) and any(o.get("price") == "0" for o in offers)
+               and any(o.get("price") == "9" and o.get("url") == GUMROAD_PRODUCT_URL for o in offers), str(offers))
 
         pro_text = pg.inner_text("#pro")
-        chk.ok("Pro section is 'Coming soon · Planned' at $9 one-time",
-               "$9 one-time" in pg.inner_text("#pro h3") and "Coming soon · Planned" in pro_text and "not yet available" in pro_text)
-        chk.ok("Pro section has no purchase link yet", pg.eval_on_selector_all("#pro a", "els => els.length") == 0)
-        chk.ok("Pro CTA button is disabled", pg.is_disabled("#pro button"))
-        chk.ok("no Gumroad link anywhere on the page", "gumroad" not in pg.content().lower())
+        chk.ok("Pro section is live: $9, lifetime license, Gumroad buy link + Activate license",
+               "$9" in pro_text and "one-time" in pro_text and "lifetime" in pro_text.lower()
+               and pg.get_attribute("#proBuyBtn", "href") == GUMROAD_PRODUCT_URL
+               and "Buy UpscaleNest Pro" in pg.inner_text("#proBuyBtn") and pg.is_visible("#proActivateBtn"),
+               pro_text[:120].replace("\n", " | "))
+        chk.ok("no 'coming soon' / 'not on sale' wording remains",
+               "coming soon" not in pg.inner_text("body").lower() and "not on sale" not in pg.inner_text("body").lower())
+        chk.ok("Pro state says not active yet", "not active" in pg.inner_text("#proStateText").lower(), pg.inner_text("#proStateText"))
+        chk.ok("mode tabs: Single image (Free) + Batch upscale (Pro pill)",
+               "Single image" in pg.inner_text("#tabSingle") and "Batch upscale" in pg.inner_text("#tabBatch")
+               and (pg.text_content("#batchProPill") or "").strip() == "Pro" and pg.get_attribute("#tabSingle", "aria-selected") == "true")
+        chk.ok("batch app hidden + locked paywall prepared before activation",
+               pg.evaluate("document.getElementById('batchApp').hidden") is True
+               and pg.evaluate("document.getElementById('batchLocked').hidden") is False)
 
         faq_count = pg.eval_on_selector_all("#faq details.faq-item", "els => els.length")
-        chk.ok("index FAQ accordion has 8 questions", faq_count == 8, str(faq_count))
+        chk.ok("index FAQ accordion has 9 questions", faq_count == 9, str(faq_count))
         pg.click("#faq details.faq-item:nth-of-type(1) summary")
         chk.ok("FAQ accordion opens and shows the answer",
                "free and unlimited" in pg.inner_text("#faq details.faq-item:nth-of-type(1) .faq-a"))
@@ -118,9 +132,70 @@ def main():
                any(h == "faq.html" for h in links) and any(h == "about.html" for h in links)
                and any(h == "privacy.html" for h in links)
                and any("THIRD_PARTY_LICENSES.md" in (h or "") for h in links))
-        chk.ok("no external <script>/<img> on the landing page",
-               pg.eval_on_selector_all("img[src^='http'], iframe, script[src^='http']", "els => els.length") == 0)
+        chk.ok("external scripts are only the GA4 gtag.js; no external images/iframes",
+               pg.eval_on_selector_all("img[src^='http'], iframe", "els => els.length") == 0
+               and pg.eval_on_selector_all("script[src^='http']", "els => els.map(e => e.src)") == [f"https://www.googletagmanager.com/gtag/js?id={GA_ID}"])
+        chk.ok("footer links RunLocalTools hub + sister tools + 4 guides",
+               any(h == "https://runlocaltools.com/" for h in links)
+               and any("snipbg.runlocaltools.com" in (h or "") for h in links)
+               and all(g in links for g in ["upscale-image-free.html", "increase-image-resolution-local.html",
+                                            "ai-photo-enhancer-no-upload.html", "upscale-anime-illustration.html"]))
         pg.screenshot(path=str(SHOTS / "e2e-initial.png"))
+
+        # =====================================================================
+        chk.section("A2. GA4 + Consent Mode v2 + cookie banner")
+        entries = ga_entries(pg)
+        dflt = next((e for e in entries if len(e) >= 3 and e[0] == "consent" and e[1] == "default"), None)
+        chk.ok("Consent Mode v2 default denied (all 4 signals)",
+               bool(dflt) and all(dflt[2].get(k) == "denied" for k in ["ad_storage", "ad_user_data", "ad_personalization", "analytics_storage"]),
+               json.dumps(dflt[2]) if dflt else "none")
+        cfg = next((e for e in entries if len(e) >= 2 and e[0] == "config"), None)
+        chk.ok(f"GA4 tag configured with {GA_ID}", bool(cfg) and cfg[1] == GA_ID, str(cfg))
+        idx_d = next((i for i, e in enumerate(entries) if len(e) >= 2 and e[0] == "consent" and e[1] == "default"), 99)
+        idx_c = next((i for i, e in enumerate(entries) if len(e) >= 1 and e[0] == "config"), 99)
+        chk.ok("consent default queued before gtag config", idx_d < idx_c, f"default@{idx_d} config@{idx_c}")
+        chk.ok("cookie consent banner shown on first visit", pg.is_visible("#cookie-banner"))
+        btext = pg.inner_text("#cookie-banner")
+        chk.ok("banner explains Google Analytics + links privacy#cookies",
+               "Google Analytics" in btext and "images" in btext
+               and pg.eval_on_selector_all('#cookie-banner a[href="privacy.html#cookies"]', "e => e.length") == 1, btext[:120])
+        pg.screenshot(path=str(SHOTS / "e2e-consent-banner.png"))
+        pg.click('#cookie-banner [data-consent-choice="denied"]')
+        pg.wait_for_function("() => document.getElementById('cookie-banner').hidden", timeout=5000)
+        chk.ok("Decline hides banner and stores upscalenest_consent=denied",
+               pg.evaluate("localStorage.getItem('upscalenest_consent')") == "denied")
+        upd = next((e for e in ga_entries(pg) if len(e) >= 3 and e[0] == "consent" and e[1] == "update"), None)
+        chk.ok("Decline sends consent update analytics_storage=denied",
+               bool(upd) and upd[2].get("analytics_storage") == "denied", str(upd))
+        chk.ok("footer Cookie settings button injected by consent.js",
+               pg.eval_on_selector_all(".site-footer [data-cookie-settings]", "e => e.length") == 1)
+        pg.click(".site-footer [data-cookie-settings]")
+        pg.wait_for_function("() => !document.getElementById('cookie-banner').hidden", timeout=5000)
+        chk.ok("Cookie settings reopens the banner", pg.is_visible("#cookie-banner"))
+        pg.click('#cookie-banner [data-consent-choice="denied"]')
+        pg.wait_for_function("() => document.getElementById('cookie-banner').hidden", timeout=5000)
+
+        # Accept flow + persistence on reload (fresh context)
+        ctx_c = browser.new_context(viewport=VIEWPORT, locale="en-US")
+        install_stubs(ctx_c)
+        pgc = ctx_c.new_page()
+        aud_c = Audit(pgc, "consent-accept")
+        pgc.goto(f"{base}/index.html?backend=wasm&lang=en", wait_until="domcontentloaded")
+        wait_panel(pgc, "Idle")
+        pgc.click('#cookie-banner [data-consent-choice="granted"]')
+        pgc.wait_for_function("() => document.getElementById('cookie-banner').hidden", timeout=5000)
+        upg = next((e for e in ga_entries(pgc) if len(e) >= 3 and e[0] == "consent" and e[1] == "update"), None)
+        chk.ok("Accept stores granted and updates only analytics_storage",
+               pgc.evaluate("localStorage.getItem('upscalenest_consent')") == "granted" and bool(upg)
+               and upg[2].get("analytics_storage") == "granted" and "ad_storage" not in upg[2], str(upg))
+        pgc.reload(wait_until="domcontentloaded")
+        wait_panel(pgc, "Idle")
+        ent2 = ga_entries(pgc)
+        chk.ok("saved granted choice restored on reload (banner stays hidden)",
+               not pgc.is_visible("#cookie-banner")
+               and any(len(e) >= 3 and e[0] == "consent" and e[1] == "update" and e[2].get("analytics_storage") == "granted" for e in ent2))
+        aud_c.report(chk, "consent-accept page")
+        ctx_c.close()
 
         # =====================================================================
         chk.section("B. 5-language UI (en · ko · ja · es · de)")
@@ -135,6 +210,12 @@ def main():
                "업스케일러" in text_of(pg, "#siteNav") and "정말 무료인가요?" in pg.inner_text("#faq")
                and "일반적인 무료 온라인 업스케일러" in pg.inner_text(".compare-table"))
         chk.ok("?lang=ko -> Korean engine idle line", "AI 엔진 대기 중" in text_of(pg, "#engineText"))
+        chk.ok("?lang=ko -> Pro/batch/modal/guides translated",
+               "일괄 업스케일" in text_of(pg, "#tabBatch") and "이 브라우저에서는 아직 Pro가 활성화되지 않았습니다." in text_of(pg, "#proStateText")
+               and "UpscaleNest Pro 구매 — $9" in text_of(pg, "#proBuyBtn") and "무료 가이드" in text_of(pg, "#guides"),
+               text_of(pg, "#proStateText"))
+        chk.ok("?lang=ko -> Pro modal text translated",
+               "UpscaleNest Pro 잠금 해제" in text_of(pg, "#proModalTitle") and "라이선스 활성화" in text_of(pg, "#btnActivate"))
         pg.screenshot(path=str(SHOTS / "e2e-lang-ko.png"))
 
         for code, needle in [("ja", "ぼやけた画像を"), ("es", "Amplía imágenes borrosas"), ("de", "Unscharfe Bilder hochskalieren")]:
@@ -157,6 +238,7 @@ def main():
 
         # navigator.language detection in a fresh context (Korean browser)
         ctx_ko = browser.new_context(viewport=VIEWPORT, locale="ko-KR")
+        install_stubs(ctx_ko)
         pg_ko = ctx_ko.new_page()
         aud_ko = Audit(pg_ko, "ko-locale")
         pg_ko.goto(f"{base}/index.html?backend=wasm", wait_until="domcontentloaded")
@@ -168,10 +250,12 @@ def main():
         # FAQ page via ?lang=ko : questions/answers rendered from the shared dictionary
         pg_ko.goto(f"{base}/faq.html?lang=ko", wait_until="domcontentloaded")
         pg_ko.wait_for_selector("details.faq-item")
-        chk.ok("faq.html?lang=ko -> 12 Korean FAQ questions",
-               pg_ko.eval_on_selector_all("details.faq-item", "e => e.length") == 12
+        chk.ok("faq.html?lang=ko -> 13 Korean FAQ questions",
+               pg_ko.eval_on_selector_all("details.faq-item", "e => e.length") == 13
                and "UpscaleNest는 정말 무료인가요?" in pg_ko.inner_text("details.faq-item:nth-of-type(1) summary")
                and "네. 2배·4배 업스케일은" in pg_ko.inner_text("details.faq-item:nth-of-type(1) .faq-a"))
+        chk.ok("faq.html?lang=ko -> 13th question is about Pro",
+               "UpscaleNest Pro는 무엇이고" in pg_ko.inner_text("details.faq-item:nth-of-type(13) summary"))
         chk.ok("faq.html?lang=ko -> Korean page heading & title",
                "자주 묻는 질문" in pg_ko.inner_text("h1") and "자주 묻는 질문" in pg_ko.title(), pg_ko.title())
         pg_ko.screenshot(path=str(SHOTS / "e2e-faq-ko.png"))
@@ -456,22 +540,58 @@ def main():
                    and len(pg.get_attribute('meta[name="description"]', "content") or "") > 50)
             chk.ok(f"{path_} footer/nav present", pg.eval_on_selector_all(".site-nav a", "e => e.length") >= 4
                    and "Your images never leave your device." in pg.inner_text("footer"))
+            chk.ok(f"{path_} carries GA4 ({GA_ID}) + Consent Mode + consent.js + guide links",
+                   "gtag('consent', 'default'" in pg.content() and GA_ID in pg.content()
+                   and "assets/consent.js" in pg.content() and "upscale-image-free.html" in pg.content())
         pg.goto(f"{base}/faq.html?lang=en", wait_until="domcontentloaded")
         faq_ld2 = json.loads(pg.evaluate("() => document.querySelector('script[type=\"application/ld+json\"]').textContent"))
         faq2 = [n for n in faq_ld2["@graph"] if n.get("@type") == "FAQPage"][0]
-        chk.ok("faq.html JSON-LD FAQPage has 12 Q&A", len(faq2["mainEntity"]) == 12, str(len(faq2["mainEntity"])))
+        chk.ok("faq.html JSON-LD FAQPage has 13 Q&A (incl. Pro)", len(faq2["mainEntity"]) == 13, str(len(faq2["mainEntity"])))
         pg.goto(f"{base}/about.html", wait_until="domcontentloaded")
         about_txt = pg.inner_text("main")
         chk.ok("about page documents model, licence, tiling and honest limits",
                "BSD-3-Clause" in about_txt and "256 px tiles" in about_txt and "24 megapixels" in about_txt
                and "github.com/2chil/UpscaleNest" in about_txt)
+        chk.ok("about page describes the live Pro license (Gumroad, $9)",
+               "UpscaleNest Pro ($9 one-time" in about_txt and "Gumroad" in about_txt)
         pg.goto(f"{base}/privacy.html", wait_until="domcontentloaded")
         priv_txt = pg.inner_text("main")
-        chk.ok("privacy page states no cookies/analytics and lists local storage keys",
-               "No cookies" in priv_txt and "No analytics" in priv_txt
-               and "upscalenest_lang" in priv_txt and "upscalenest-models-v1" in priv_txt)
+        chk.ok("privacy page covers GA4 consent, cookies section and local storage keys",
+               "Google Analytics 4" in priv_txt and "Consent Mode v2" in priv_txt and "Decline" in priv_txt
+               and "upscalenest_lang" in priv_txt and "upscalenest_consent" in priv_txt
+               and "upscalenest_pro_license" in priv_txt and "upscalenest-models-v1" in priv_txt)
+        chk.ok("privacy page documents the Gumroad license check (api.gumroad.com)",
+               "api.gumroad.com" in priv_txt and "Gumroad" in priv_txt and 'id="cookies"' in pg.content())
         pg.goto(f"{base}/404.html", wait_until="domcontentloaded")
         chk.ok("404 page shows message + link back", "Page not found" in pg.inner_text("main") and visible(pg, ".notfound a"))
+        chk.ok("404 page also loads GA4 + consent.js", GA_ID in pg.content() and "assets/consent.js" in pg.content())
+
+        guides = {
+            "upscale-image-free.html": ("Upscale Image Free", "Upscale an image free"),
+            "increase-image-resolution-local.html": ("Increase Image Resolution Locally", "Increase image resolution locally"),
+            "ai-photo-enhancer-no-upload.html": ("AI Photo Enhancer — No Upload", "AI photo enhancer — no upload"),
+            "upscale-anime-illustration.html": ("Upscale Anime & Illustration", "Upscale anime & illustration"),
+        }
+        for path_, (title_part, h1_part) in guides.items():
+            pg.goto(f"{base}/{path_}", wait_until="domcontentloaded")
+            chk.ok(f"{path_} loads with unique title + h1", title_part in pg.title() and h1_part in pg.inner_text("h1"), pg.title())
+            chk.ok(f"{path_} has canonical + meta description + GA4",
+                   pg.get_attribute('link[rel="canonical"]', "href") == f"https://upscalenest.runlocaltools.com/{path_}"
+                   and len(pg.get_attribute('meta[name="description"]', "content") or "") > 60 and GA_ID in pg.content()
+                   and "assets/consent.js" in pg.content())
+            ldg = json.loads(pg.evaluate("() => document.querySelector('script[type=\"application/ld+json\"]').textContent"))
+            gtypes = [n.get("@type") for n in ldg["@graph"]]
+            chk.ok(f"{path_} JSON-LD WebPage/BreadcrumbList/FAQPage/WebApplication",
+                   gtypes == ["WebPage", "BreadcrumbList", "FAQPage", "WebApplication"], str(gtypes))
+            gfaq = [n for n in ldg["@graph"] if n.get("@type") == "FAQPage"][0]
+            gapp = [n for n in ldg["@graph"] if n.get("@type") == "WebApplication"][0]
+            chk.ok(f"{path_} FAQPage 5 Q&A + Pro $9 offer + CTA back to index",
+                   len(gfaq["mainEntity"]) == 5
+                   and any(o.get("price") == "9" and o.get("url") == GUMROAD_PRODUCT_URL for o in gapp["offers"])
+                   and pg.eval_on_selector_all('a[href="index.html#tool"]', "e => e.length") >= 2)
+            chk.ok(f"{path_} footer links RunLocalTools hub + sister tool SnipBG",
+                   pg.eval_on_selector_all('.site-footer a[href="https://runlocaltools.com/"]', "e => e.length") == 1
+                   and pg.eval_on_selector_all('.site-footer a[href*="snipbg.runlocaltools.com"]', "e => e.length") == 1)
 
         r = pg.request.get(f"{base}/robots.txt")
         rt = r.text()
@@ -479,9 +599,13 @@ def main():
                r.status == 200 and "Allow: /" in rt and "https://upscalenest.runlocaltools.com/sitemap.xml" in rt)
         r = pg.request.get(f"{base}/sitemap.xml")
         locs = [e.text for e in ET.fromstring(r.text()).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-        chk.ok("sitemap.xml lists the 4 public pages",
-               locs == ["https://upscalenest.runlocaltools.com/", "https://upscalenest.runlocaltools.com/faq.html",
-                        "https://upscalenest.runlocaltools.com/about.html", "https://upscalenest.runlocaltools.com/privacy.html"], str(locs))
+        expected_locs = ["https://upscalenest.runlocaltools.com/", "https://upscalenest.runlocaltools.com/upscale-image-free.html",
+                         "https://upscalenest.runlocaltools.com/increase-image-resolution-local.html",
+                         "https://upscalenest.runlocaltools.com/ai-photo-enhancer-no-upload.html",
+                         "https://upscalenest.runlocaltools.com/upscale-anime-illustration.html",
+                         "https://upscalenest.runlocaltools.com/faq.html", "https://upscalenest.runlocaltools.com/about.html",
+                         "https://upscalenest.runlocaltools.com/privacy.html"]
+        chk.ok("sitemap.xml lists all 8 public pages (home + 4 guides + 3 docs)", locs == expected_locs, str(locs))
         lic = pg.request.get(f"{base}/THIRD_PARTY_LICENSES.md").text()
         chk.ok("THIRD_PARTY_LICENSES.md has BSD-3, MIT, checksums and links",
                "BSD 3-Clause" in lic and "MIT License" in lic and "19e86172c2f4345a40ac5b3467bcaa6702623d24f3defdf9feceb7a070f28288" in lic
@@ -491,7 +615,7 @@ def main():
         r = pg.request.get(f"{base}/assets/models/LICENSE-real-esrgan.txt")
         chk.ok("model licence file served", r.status == 200 and "BSD 3-Clause License" in r.text())
         for asset in ["assets/favicon.svg", "assets/og-image.png", "assets/style.css", "assets/i18n.js",
-                      "assets/app.js", "assets/site.js", "assets/samples/upscale-sample.jpg",
+                      "assets/app.js", "assets/site.js", "assets/consent.js", "assets/samples/upscale-sample.jpg",
                       "assets/models/realesr-general-x4v3-fp16.onnx", "assets/models/realesr-general-x4v3-fp32.onnx"]:
             rr = pg.request.get(f"{base}/{asset}")
             chk.ok(f"asset {asset} -> 200", rr.status == 200, f"{rr.status} {len(rr.body())} bytes")
@@ -515,10 +639,14 @@ def main():
         methods = {m for m, u in aud.requests}
         chk.ok("every request from the page is GET (zero uploads)", methods == {"GET"}, str(methods))
         hosts = sorted({u.split("/")[2].split(":")[0] for m, u in aud.requests if u.startswith("http")})
-        chk.ok("requests only to 127.0.0.1 and cdn.jsdelivr.net", set(hosts) <= {"127.0.0.1", "cdn.jsdelivr.net"}, str(hosts))
+        chk.ok("requests only to 127.0.0.1, cdn.jsdelivr.net and the GA script (stubbed)",
+               set(hosts) <= ALLOWED_LOCAL_HOSTS, str(hosts))
+        chk.ok("GA request is only the gtag.js script load (stubbed)",
+               sorted(set(u for m, u in aud.requests if "googletagmanager" in u)) == [f"https://www.googletagmanager.com/gtag/js?id={GA_ID}"],
+               str(sorted(set(u for m, u in aud.requests if "googletagmanager" in u))))
         post_like = [u for m, u in aud.requests if m != "GET"]
         chk.ok("no POST/PUT/PATCH/DELETE requests", len(post_like) == 0, str(post_like[:3]))
-        ext = sorted({u for m, u in aud.requests if u.startswith("https://")})
+        ext = sorted({u for m, u in aud.requests if u.startswith("https://") and "cdn.jsdelivr.net" in u})
         chk.ok("only ONNX Runtime files come from the CDN (no model/telemetry CDN calls)",
                all("cdn.jsdelivr.net/npm/onnxruntime-web@" in u for u in ext), str(ext))
         st = pg.evaluate("""async () => ({
@@ -528,7 +656,8 @@ def main():
             idb: (indexedDB.databases ? (await indexedDB.databases()).map(d => d.name) : []),
         })""")
         chk.ok("no cookies set", st["cookies"] == "", st["cookies"])
-        chk.ok("localStorage only holds the language key", set(st["ls"]) <= {"upscalenest_lang"}, str(st["ls"]))
+        chk.ok("localStorage only holds language + consent keys (no license in free session)",
+               set(st["ls"]) <= {"upscalenest_lang", "upscalenest_consent"} and "upscalenest_consent" in st["ls"], str(st["ls"]))
         chk.ok("no sessionStorage keys and no IndexedDB", st["ss"] == [] and st["idb"] == [], str(st))
         aud.report(chk, "main page (final)")
         ctx.close()
@@ -537,10 +666,15 @@ def main():
         chk.section("M. Mobile layout at 390×844")
         ctx_m = browser.new_context(viewport={"width": 390, "height": 844}, locale="en-US", accept_downloads=True,
                                     has_touch=True, is_mobile=True, device_scale_factor=2)
+        install_stubs(ctx_m)
         pgm = ctx_m.new_page()
         aud_m = Audit(pgm, "mobile")
         pgm.goto(f"{base}/index.html?backend=wasm&lang=en", wait_until="domcontentloaded")
         wait_panel(pgm, "Idle")
+        chk.ok("mobile: consent banner visible and fits viewport", visible(pgm, "#cookie-banner")
+               and pgm.eval_on_selector("#cookie-banner", "e => e.getBoundingClientRect().width") <= 390)
+        pgm.click('#cookie-banner [data-consent-choice="denied"]')
+        pgm.wait_for_function("() => document.getElementById('cookie-banner').hidden", timeout=5000)
         overflow0 = pgm.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         chk.ok("no horizontal overflow on mobile (idle)", overflow0 <= 1, f"{overflow0}px")
         chk.ok("mobile nav toggle visible, nav collapsed by default",
@@ -569,6 +703,7 @@ def main():
         # =====================================================================
         chk.section("N. Backend preference: ?backend=webgpu without shader-f16 falls back cleanly to WASM")
         ctx_w = browser.new_context(viewport=VIEWPORT, locale="en-US", accept_downloads=True)
+        install_stubs(ctx_w)
         pgw = ctx_w.new_page()
         aud_w = Audit(pgw, "webgpu-pref")
         pgw.goto(f"{base}/index.html?backend=webgpu&lang=en", wait_until="domcontentloaded")
@@ -580,6 +715,180 @@ def main():
                "WASM (CPU)" in meta and "192 × 128" in meta, meta)
         aud_w.report(chk, "webgpu-preference page")
         ctx_w.close()
+
+        # =====================================================================
+        chk.section("O. Pro license (Gumroad API mocked), batch upscale + ZIP")
+        verify_calls = []
+        ctx_p = browser.new_context(viewport=VIEWPORT, locale="en-US", accept_downloads=True)
+        install_stubs(ctx_p, verify_calls)
+        pgp = ctx_p.new_page()
+        aud_p = Audit(pgp, "pro")
+        pgp.goto(f"{base}/index.html?backend=wasm&lang=en", wait_until="domcontentloaded")
+        wait_panel(pgp, "Idle")
+        pgp.click('#cookie-banner [data-consent-choice="denied"]')
+        pgp.wait_for_function("() => document.getElementById('cookie-banner').hidden", timeout=5000)
+        chk.ok("Pro is locked by default (no license stored)", pgp.evaluate("window.__ULESCALENEST__.pro.active") is False)
+        pgp.click("#tabBatch")
+        chk.ok("Batch tab shows locked Pro paywall when not licensed",
+               visible(pgp, "#batchLocked") and not visible(pgp, "#batchApp"))
+        chk.ok("locked batch panel links to Gumroad $9 + has Activate button",
+               pgp.get_attribute("#batchBuy", "href") == GUMROAD_PRODUCT_URL and "$9" in pgp.inner_text("#batchLocked") and visible(pgp, "#batchActivate"))
+        pgp.click("#batchActivate")
+        pgp.wait_for_function("() => !document.getElementById('proModal').hidden", timeout=5000)
+        chk.ok("Activate license opens the Pro modal with Gumroad buy link + key input",
+               visible(pgp, "#proModal") and pgp.get_attribute("#modalBuyBtn", "href") == GUMROAD_PRODUCT_URL and visible(pgp, "#licenseKeyInput"))
+        pgp.wait_for_timeout(250)
+        pgp.screenshot(path=str(SHOTS / "e2e-pro-modal.png"))
+
+        pgp.fill("#licenseKeyInput", "WRONG-KEY-0000")
+        pgp.click("#btnActivate")
+        pgp.wait_for_function("() => document.getElementById('licenseStatus').classList.contains('is-error')", timeout=10000)
+        chk.ok("invalid license key shows a clear error and stays locked",
+               "recognized" in pgp.inner_text("#licenseStatus") and pgp.evaluate("window.__ULESCALENEST__.pro.active") is False,
+               pgp.inner_text("#licenseStatus"))
+        vb = verify_calls[-1][1] if verify_calls else ""
+        chk.ok("license verify POSTs product_id + key to Gumroad API",
+               bool(verify_calls) and verify_calls[-1][0] == "POST"
+               and "product_id=C2Bprmh5yYSJVETXZYFC9g%3D%3D" in vb and "license_key=WRONG-KEY-0000" in vb
+               and "increment_uses_count=false" in vb, vb[:160])
+
+        pgp.fill("#licenseKeyInput", "TEST-VALID-KEY-1234")
+        pgp.click("#btnActivate")
+        pgp.wait_for_function("() => window.__ULESCALENEST__.pro.active === true", timeout=10000)
+        stored = pgp.evaluate("localStorage.getItem('upscalenest_pro_license')")
+        chk.ok("valid Gumroad key activates Pro and persists license with product ID",
+               "unlocked" in pgp.inner_text("#licenseStatus").lower() and "TEST-VALID-KEY-1234" in (stored or "")
+               and GUMROAD_PRODUCT_ID in (stored or ""), pgp.inner_text("#licenseStatus"))
+        chk.ok("batch mode unlocks: app visible, locked panel hidden, pill Unlocked",
+               visible(pgp, "#batchApp") and not visible(pgp, "#batchLocked")
+               and (pgp.text_content("#batchProPill") or "").strip().lower() == "unlocked")
+        chk.ok("Pro status shown in Pro section", "active" in pgp.inner_text("#proStateText").lower(), pgp.inner_text("#proStateText"))
+        pgp.click("#btnProClose")
+        pgp.wait_for_function("() => document.getElementById('proModal').hidden", timeout=5000)
+        evp0 = ga_events(pgp)
+        chk.ok("GA4 events: pro_gate_click + pro_activate(success)",
+               any(e["name"] == "pro_activate" and (e.get("params") or {}).get("result") == "success" for e in evp0)
+               and any(e["name"] == "pro_gate_click" for e in evp0), str([e["name"] for e in evp0]))
+        pgp.eval_on_selector("#proBuyBtn", "a => a.addEventListener('click', e => e.preventDefault(), {once: true})")
+        pgp.eval_on_selector("#proBuyBtn", "a => a.click()")
+        cta_ev = [e for e in ga_events(pgp) if e["name"] == "pro_cta_click"]
+        chk.ok("pro_cta_click event sent with placement=section",
+               any((e.get("params") or {}).get("placement") == "section" for e in cta_ev), str(cta_ev))
+
+        pgp.reload(wait_until="domcontentloaded")
+        wait_panel(pgp, "Idle")
+        chk.ok("activated license persists across reload (localStorage)",
+               pgp.evaluate("window.__ULESCALENEST__.pro.active") is True
+               and pgp.evaluate("document.getElementById('batchApp').hidden") is False
+               and pgp.evaluate("document.getElementById('batchLocked').hidden") is True)
+        pgp.click("#tabBatch")
+        chk.ok("Batch tab active after reload -> batch app visible", visible(pgp, "#batchApp"))
+        pgp.set_input_files("#batchInput", [str(FIX / "photo-96x64.png"), str(FIX / "photo-160x120.jpg")])
+        pgp.wait_for_function("() => window.__ULESCALENEST__.batchItems === 2", timeout=10000)
+        pgp.wait_for_timeout(300)
+        lst = pgp.inner_text("#batchList")
+        chk.ok("batch queue lists 2 files with dims/format + Waiting chips",
+               "96 × 64 px · PNG" in lst and "160 × 120 px · JPG" in lst and lst.count("Waiting") == 2,
+               lst.replace("\n", " | ")[:160])
+        chk.ok("batch controls: Upscale all enabled, ZIP hidden before run",
+               not pgp.is_disabled("#btnBatchGo") and not visible(pgp, "#btnBatchZip"))
+        pgp.click("#btnBatchGo")
+        pgp.wait_for_function("() => document.querySelectorAll('.batch-item[data-status=\"done\"]').length === 2", timeout=180000)
+        pgp.wait_for_timeout(300)
+        lst = pgp.inner_text("#batchList")
+        chk.ok("batch 4× PNG finishes both items with output dims",
+               "96 × 64 → 384 × 256 px · 4x" in lst and "160 × 120 → 640 × 480 px · 4x" in lst and lst.count("Done") == 2,
+               lst.replace("\n", " | ")[:220])
+        chk.ok("batch progress text explains ZIP content (manifest.json)",
+               "manifest.json" in pgp.inner_text("#batchProgressText"), pgp.inner_text("#batchProgressText"))
+        pgp.screenshot(path=str(SHOTS / "e2e-batch-done.png"))
+        with pgp.expect_download(timeout=30000) as di:
+            pgp.click("#btnBatchZip")
+        bz = di.value
+        zip_path = DL / bz.suggested_filename
+        bz.save_as(str(zip_path))
+        import io as _io
+        import zipfile as _zip
+        from PIL import Image as _Im
+        zf = _zip.ZipFile(zip_path)
+        names = sorted(zf.namelist())
+        chk.ok("ZIP upscalenest-batch.zip holds 2 PNGs + manifest.json",
+               zip_path.name == "upscalenest-batch.zip" and names == ["manifest.json", "photo-160x120-4x.png", "photo-96x64-4x.png"], str(names))
+        im1 = _Im.open(_io.BytesIO(zf.read("photo-96x64-4x.png")))
+        im2 = _Im.open(_io.BytesIO(zf.read("photo-160x120-4x.png")))
+        chk.ok("ZIP images are exact 4× PNG (384×256, 640×480)",
+               im1.size == (384, 256) and im1.format == "PNG" and im2.size == (640, 480) and im2.format == "PNG",
+               f"{im1.size} {im2.size}")
+        man = json.loads(zf.read("manifest.json").decode())
+        chk.ok("manifest.json: tool UpscaleNest Pro, format png, 2 files",
+               man.get("tool") == "UpscaleNest Pro" and man.get("format") == "png" and len(man.get("files", [])) == 2
+               and man["files"][0]["width"] == 384, json.dumps(man)[:160])
+        evp = ga_events(pgp)
+        evnames = [e["name"] for e in evp]
+        chk.ok("GA4 batch events: batch_add_files, batch_start, batch_complete, batch_zip_download",
+               all(k in evnames for k in ["batch_add_files", "batch_start", "batch_complete", "batch_zip_download"]), str(evnames))
+        zev = [e for e in evp if e["name"] == "batch_zip_download"][-1]["params"]
+        chk.ok("batch_zip_download event carries file_count=2, format=png, pro=true",
+               zev.get("file_count") == 2 and zev.get("format") == "png" and zev.get("pro") is True, json.dumps(zev))
+
+        pgp.click("#btnBatchClear")
+        chk.ok("Clear list empties the queue", pgp.evaluate("window.__ULESCALENEST__.batchItems") == 0)
+        pgp.select_option("#batchSize", "custom")
+        chk.ok("custom size input appears when 'Custom long side' is chosen", visible(pgp, "#batchCustom"))
+        pgp.fill("#batchLong", "250")
+        pgp.select_option("#batchFormat", "webp")
+        chk.ok("quality slider shown for WebP and reads 92%",
+               visible(pgp, "#batchQualityWrap") and text_of(pgp, "#batchQualityVal") == "92%")
+        pgp.set_input_files("#batchInput", [str(FIX / "photo-96x64.png")])
+        pgp.wait_for_function("() => window.__ULESCALENEST__.batchItems === 1", timeout=10000)
+        pgp.click("#btnBatchGo")
+        pgp.wait_for_function("() => document.querySelectorAll('.batch-item[data-status=\"done\"]').length === 1", timeout=120000)
+        pgp.wait_for_timeout(200)
+        lstc = pgp.inner_text("#batchList")
+        chk.ok("custom long side 250 px -> 250×167 px WebP", "250 × 167 px · 250w" in lstc, lstc.replace("\n", " | ")[:160])
+        with pgp.expect_download(timeout=30000) as di2:
+            pgp.click("#btnBatchZip")
+        bz2 = di2.value
+        zp2 = DL / bz2.suggested_filename
+        bz2.save_as(str(zp2))
+        zf2 = _zip.ZipFile(zp2)
+        n2 = sorted(zf2.namelist())
+        imw = _Im.open(_io.BytesIO(zf2.read("photo-96x64-250w.webp")))
+        chk.ok("second ZIP: photo-96x64-250w.webp (250×167 WEBP) + manifest",
+               n2 == ["manifest.json", "photo-96x64-250w.webp"] and imw.size == (250, 167) and imw.format == "WEBP",
+               f"{n2} {imw.size} {imw.format}")
+        m2 = json.loads(zf2.read("manifest.json").decode())
+        chk.ok("manifest records format webp and 250w size label",
+               m2.get("format") == "webp" and m2["files"][0].get("size") == "250w", json.dumps(m2)[:160])
+
+        pgp.click("#proActivateBtn")
+        pgp.wait_for_function("() => !document.getElementById('proModal').hidden", timeout=5000)
+        chk.ok("active modal shows masked key + Deactivate button",
+               visible(pgp, "#modalActive") and "TEST…1234" in pgp.inner_text("#modalActiveKey")
+               and visible(pgp, "#btnDeactivate"), pgp.inner_text("#modalActiveKey"))
+        pgp.screenshot(path=str(SHOTS / "e2e-pro-active.png"))
+        pgp.click("#btnDeactivate")
+        pgp.wait_for_function("() => window.__ULESCALENEST__.pro.active === false", timeout=5000)
+        chk.ok("Deactivate removes license and re-locks batch",
+               pgp.evaluate("localStorage.getItem('upscalenest_pro_license')") is None
+               and visible(pgp, "#batchLocked") and not visible(pgp, "#batchApp"))
+        chk.ok("pro_deactivate event sent", "pro_deactivate" in event_names(pgp))
+
+        p_methods = {m for m, u in aud_p.requests}
+        p_hosts = sorted({u.split("/")[2].split(":")[0] for m, u in aud_p.requests if u.startswith("http")})
+        gumroad_reqs = [(m, u) for m, u in aud_p.requests if "api.gumroad.com" in u]
+        non_gumroad_posts = [u for m, u in aud_p.requests if m not in ("GET",) and u.split("?")[0] != GUMROAD_VERIFY_URL]
+        chk.ok("pro session: hosts limited to local + jsDelivr + GA script + Gumroad verify",
+               set(p_hosts) <= ALLOWED_LOCAL_HOSTS, str(p_hosts))
+        chk.ok("Gumroad API contacted only via the mocked verify POST (2 calls: wrong + valid)",
+               len(gumroad_reqs) == 2 and all(m == "POST" and u.split("?")[0] == GUMROAD_VERIFY_URL for m, u in gumroad_reqs),
+               str(gumroad_reqs))
+        chk.ok("no uploads: every other request is GET (images/ZIP stay in the browser)",
+               not non_gumroad_posts and all(m == "POST" for m, u in gumroad_reqs), str(non_gumroad_posts[:3]) + str(p_methods))
+        chk.ok("stored keys after deactivation: no license key left",
+               "upscalenest_pro_license" not in pgp.evaluate("Object.keys(localStorage)"), str(pgp.evaluate("Object.keys(localStorage)")))
+        aud_p.report(chk, "pro/batch page")
+        ctx_p.close()
 
         browser.close()
 

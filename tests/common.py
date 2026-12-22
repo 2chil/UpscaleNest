@@ -18,8 +18,51 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 DL.mkdir(parents=True, exist_ok=True)
 
 PROD_URL = "https://upscalenest.runlocaltools.com/"
-ALLOWED_LOCAL_HOSTS = {"127.0.0.1", "localhost", "cdn.jsdelivr.net"}
-ALLOWED_LIVE_HOSTS = {"upscalenest.runlocaltools.com", "cdn.jsdelivr.net"}
+ALLOWED_LOCAL_HOSTS = {"127.0.0.1", "localhost", "cdn.jsdelivr.net", "www.googletagmanager.com", "api.gumroad.com"}
+ALLOWED_LIVE_HOSTS = {"upscalenest.runlocaltools.com", "cdn.jsdelivr.net", "www.googletagmanager.com", "api.gumroad.com"}
+
+GA_ID = "G-K6XWZ07ZSF"
+GUMROAD_PRODUCT_ID = "C2Bprmh5yYSJVETXZYFC9g=="
+GUMROAD_VERIFY_URL = "https://api.gumroad.com/v2/licenses/verify"
+GUMROAD_PRODUCT_URL = "https://2chil.gumroad.com/l/upscalenest-pro"
+
+
+def install_stubs(ctx, verify_calls=None):
+    """Stub the GA script and the Gumroad license API so the tests stay offline."""
+    import json as _json
+
+    def _ga(route):
+        route.fulfill(status=200, content_type="application/javascript", body="/* gtag stub */")
+
+    def _verify(route):
+        body = route.request.post_data or ""
+        if verify_calls is not None:
+            verify_calls.append((route.request.method, body))
+        if "TEST-VALID-KEY-1234" in body:
+            route.fulfill(status=200, content_type="application/json", body=_json.dumps({
+                "success": True,
+                "purchase": {"product_id": GUMROAD_PRODUCT_ID, "license_key": "TEST-VALID-KEY-1234",
+                             "email": "buyer@example.com", "refunded": False, "chargebacked": False,
+                             "disputed": False, "product_name": "UpscaleNest Pro — Lifetime License"},
+            }))
+        else:
+            route.fulfill(status=200, content_type="application/json", body=_json.dumps(
+                {"success": False, "message": "That license does not exist for the provided product."}))
+
+    ctx.route("https://www.googletagmanager.com/gtag/js*", _ga)
+    ctx.route(GUMROAD_VERIFY_URL, _verify)
+
+
+def ga_events(pg):
+    return pg.evaluate("() => (window.dataLayer || []).filter(a => a[0] === 'event').map(a => ({name: a[1], params: a[2] || {}}))")
+
+
+def ga_entries(pg):
+    return pg.evaluate("() => (window.dataLayer || []).map(a => Array.from(a))")
+
+
+def event_names(pg):
+    return [e["name"] for e in ga_events(pg)]
 
 
 class Check:

@@ -7,7 +7,7 @@ UpscaleNest upscales PNG, JPG and WebP images by **2× or 4×** with the Real-ES
 no watermark, no daily limit. Images are never sent to a server; the only downloads are the
 page, the ONNX Runtime library (jsDelivr) and the 2.4 MB (WebGPU) or 4.9 MB (CPU) model file.
 
-## Features (MVP)
+## Features
 
 - **Input:** drag & drop, clipboard paste (Ctrl/⌘+V), file picker, and a built-in
   "Try a sample image" button. PNG, JPG and WebP up to 50 MB.
@@ -21,10 +21,21 @@ page, the ONNX Runtime library (jsDelivr) and the 2.4 MB (WebGPU) or 4.9 MB (CPU
   2× or 4× the source dimensions, re-encoded so EXIF/GPS metadata is removed.
 - **Languages:** English, 한국어, 日本語, Español, Deutsch — chosen by `?lang=ko` (etc.),
   then `localStorage`, then `navigator.language`; switchable in the header.
-- **Pages:** `index.html`, `faq.html`, `about.html`, `privacy.html`, `404.html`,
-  `robots.txt`, `sitemap.xml`, `THIRD_PARTY_LICENSES.md`.
-- **Pro ($9 one-time):** shown as "Coming soon · Planned" (batch + ZIP, Real-ESRGAN x4plus
-  and 8×, large-input multi-tile, before/after batch export, offline PWA pack). Not on sale.
+- **Pro ($9 one-time, lifetime license — Gumroad):** batch upscale of up to 30 images with
+  one ZIP download (`upscalenest-batch.zip` + `manifest.json`), custom output size (2×, 4×
+  or any long side up to 8192 px), batch format conversion (PNG / JPG / WebP + quality),
+  and a Gumroad license-key activation modal (verified with Gumroad's license API, stored in
+  `localStorage['upscalenest_pro_license']`, re-checked weekly, Deactivate button).
+  The free single-image upscaler stays free and unlimited.
+- **Analytics:** Google Analytics 4 (`G-K6XWZ07ZSF`) with Consent Mode v2 (denied by
+  default) and a cookie banner (`assets/consent.js`). Events: `upscale_start`,
+  `upscale_complete`, `download_image`, `batch_add_files`, `batch_start`, `batch_complete`,
+  `batch_zip_download`, `pro_cta_click`, `pro_gate_click`, `pro_activate`, `pro_deactivate`.
+  Images, pixels, filenames, license keys and emails are never sent to Analytics.
+- **Pages:** `index.html`, `faq.html`, `about.html`, `privacy.html`, `404.html`, 4 long-tail
+  guides (`upscale-image-free.html`, `increase-image-resolution-local.html`,
+  `ai-photo-enhancer-no-upload.html`, `upscale-anime-illustration.html`), `robots.txt`,
+  `sitemap.xml` (8 URLs), `THIRD_PARTY_LICENSES.md`.
 
 ## Limits (intentional and honest)
 
@@ -36,22 +47,25 @@ page, the ONNX Runtime library (jsDelivr) and the 2.4 MB (WebGPU) or 4.9 MB (CPU
 
 ```
 site/
-  index.html              landing page + tool
+  index.html              landing page + tool (single + Pro batch tabs, Pro section, guides)
   faq.html about.html privacy.html 404.html
-  robots.txt sitemap.xml THIRD_PARTY_LICENSES.md README.md  .nojekyll
+  upscale-image-free.html increase-image-resolution-local.html
+  ai-photo-enhancer-no-upload.html upscale-anime-illustration.html
+  robots.txt sitemap.xml THIRD_PARTY_LICENSES.md README.md  .nojekyll  CNAME
   assets/
-    app.js                tool logic (ORT bootstrap, tiling, inference, compare, export)
-    i18n.js               5-language dictionary (UI, FAQ, dynamic strings)
+    app.js                tool logic (ORT bootstrap, tiling, inference, compare, export), Pro license, batch + ZIP
+    i18n.js               5-language dictionary (UI, FAQ, Pro/batch/modal, guides)
+    consent.js            cookie consent banner (Consent Mode v2)
     site.js               sub-page nav toggle
     style.css
     favicon.svg og-image.png
     models/               realesr-general-x4v3-fp16.onnx, -fp32.onnx, LICENSE-real-esrgan.txt
     samples/upscale-sample.jpg
   tests/
-    e2e.py                local Playwright end-to-end test (real 2×/4× upscale + downloads)
-    test_live.py          same flow against the GitHub Pages deployment
+    e2e.py                local Playwright end-to-end test (real 2×/4× upscale + downloads, Pro/batch/ZIP, GA consent)
+    test_live.py          same flow against the live subdomain
+    common.py             helpers incl. GA/Gumroad stubs
     fixtures/             procedurally generated test images
-tools/make_assets.py      generates sample, OG image, favicon inputs and fixtures
 ```
 
 ## Run locally

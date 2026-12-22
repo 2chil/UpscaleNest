@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Google Consent Mode v2 + Google tag (gtag.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+    wait_for_update: 500
+  });
+  try {
+    if (localStorage.getItem('upscalenest_consent') === 'granted') {
+      gtag('consent', 'update', { analytics_storage: 'granted' });
+    }
+  } catch (e) {}
+  gtag('js', new Date());
+  gtag('config', 'G-K6XWZ07ZSF');
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K6XWZ07ZSF"></script>
 <title>UpscaleNest — Free AI Image Upscaler, 100% in Your Browser (No Upload)</title>
 <meta name="description" content="Upscale images 2× or 4× free in your browser. On-device Real-ESRGAN AI — no upload, no sign-up, no watermark. Export PNG, JPG or WebP. Commercial use OK." />
 <link rel="canonical" href="https://upscalenest.runlocaltools.com/" />
@@ -39,7 +59,10 @@
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any (web browser)",
       "browserRequirements": "Modern browser with WebAssembly; WebGPU recommended for speed",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free" },
+      "offers": [
+        { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free" },
+        { "@type": "Offer", "name": "UpscaleNest Pro — Lifetime License", "price": "9", "priceCurrency": "USD", "url": "https://2chil.gumroad.com/l/upscalenest-pro" }
+      ],
       "featureList": [
         "On-device Real-ESRGAN AI upscaling, 2× and 4×",
         "No image upload — 100% in the browser",
@@ -48,7 +71,8 @@
         "PNG, JPG and WebP export with EXIF metadata removed",
         "Transparent PNG alpha channel preserved",
         "WebGPU acceleration with WebAssembly fallback",
-        "Five-language interface (English, Korean, Japanese, Spanish, German)"
+        "Five-language interface (English, Korean, Japanese, Spanish, German)",
+        "Pro: batch upscale up to 30 images with ZIP download, custom output size and batch format conversion"
       ]
     },
     {
@@ -93,6 +117,11 @@
           "@type": "Question",
           "name": "Can I use the results commercially?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. The model licence (BSD-3-Clause) permits commercial use and the result is yours. Make sure you have the rights to the original photo." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is UpscaleNest Pro and how much does it cost?",
+          "acceptedAnswer": { "@type": "Answer", "text": "UpscaleNest Pro is an optional one-time $9 lifetime license. It adds batch upscaling of up to 30 images with one ZIP download, batch format conversion (PNG, JPG or WebP) and a custom output-size preset. The free single-image upscaler stays free and unlimited. After buying on Gumroad you receive a license key by email and on your receipt; open the Pro section and paste it to unlock Pro in that browser." }
         }
       ]
     }
@@ -158,6 +187,11 @@
           <div class="tool-head-note" data-i18n="tool.note">100% on-device · No upload · Unlimited · No watermark</div>
         </div>
         <div class="tool-body">
+          <div class="mode-tabs" role="tablist" aria-label="Mode">
+            <button type="button" class="mode-tab is-active" id="tabSingle" role="tab" aria-selected="true" aria-controls="paneSingle"><span data-i18n="tab.single">Single image</span> <span class="pill pill-free" data-i18n="tool.badge">Free</span></button>
+            <button type="button" class="mode-tab" id="tabBatch" role="tab" aria-selected="false" aria-controls="paneBatch"><span data-i18n="tab.batch">Batch upscale</span> <span class="pill pill-pro" id="batchProPill">Pro</span></button>
+          </div>
+          <div class="mode-pane" id="paneSingle">
 
           <!-- 1. Idle / dropzone -->
           <div class="panel active" id="panelIdle">
@@ -298,6 +332,83 @@
             </div>
           </div>
 
+          </div><!-- /paneSingle -->
+
+          <!-- Batch (Pro) -->
+          <div class="mode-pane" id="paneBatch" hidden>
+            <div class="batch-locked" id="batchLocked">
+              <span class="pill pill-pro">Pro</span>
+              <h3 data-i18n="batch.locked_title">Batch upscale is part of UpscaleNest Pro</h3>
+              <p data-i18n="batch.locked_p">Upscale up to 30 images in one queue, convert them all to PNG, JPG or WebP, choose a custom output size and download everything as a single ZIP. One-time $9, lifetime license — the free single-image upscaler stays free.</p>
+              <ul class="batch-locked-list">
+                <li data-i18n="batch.locked_f1">Batch queue — up to 30 PNG, JPG or WebP files in one run</li>
+                <li data-i18n="batch.locked_f2">ZIP download — every result in one upscalenest-batch.zip</li>
+                <li data-i18n="batch.locked_f3">Batch format conversion — PNG, JPG or WebP with a quality slider</li>
+                <li data-i18n="batch.locked_f4">Custom output size — 2×, 4× or any long side up to 8192 px</li>
+              </ul>
+              <div class="batch-locked-actions">
+                <a class="btn btn-primary btn-lg" id="batchBuy" href="https://2chil.gumroad.com/l/upscalenest-pro" target="_blank" rel="noopener" data-pro-buy="batch">Buy Pro — $9</a>
+                <button type="button" class="btn btn-ghost btn-lg" id="batchActivate" data-open-pro>Already bought? Activate license</button>
+              </div>
+            </div>
+            <div class="batch-app" id="batchApp" hidden>
+              <div class="batch-top">
+                <div class="batch-drop" id="batchDrop" role="button" tabindex="0" data-i18n-attr="aria-label:batch.drop_aria">
+                  <div class="dz-title" data-i18n="batch.drop_title">Drop images here</div>
+                  <div class="dz-sub" data-i18n="batch.drop_sub">Up to 30 PNG, JPG or WebP files · 50 MB each · nothing is uploaded</div>
+                  <div class="dz-actions">
+                    <button type="button" class="btn btn-primary" id="btnBatchChoose" data-i18n="batch.choose">Choose images</button>
+                    <button type="button" class="btn btn-ghost" id="btnBatchClear" data-i18n="batch.clear">Clear list</button>
+                  </div>
+                  <input type="file" id="batchInput" class="visually-hidden" multiple accept="image/png,image/jpeg,image/webp" />
+                </div>
+                <div class="batch-settings">
+                  <label class="field">
+                    <span data-i18n="batch.size_label">Output size</span>
+                    <select id="batchSize">
+                      <option value="4" data-i18n="batch.size_4">4× — max detail</option>
+                      <option value="2" data-i18n="batch.size_2">2× — fast</option>
+                      <option value="custom" data-i18n="batch.size_custom">Custom long side…</option>
+                    </select>
+                  </label>
+                  <label class="field" id="batchCustom" hidden>
+                    <span data-i18n="batch.long_label">Long side (px)</span>
+                    <input type="number" id="batchLong" min="64" max="8192" step="1" value="2048" />
+                  </label>
+                  <div class="batch-row">
+                    <label class="field">
+                      <span data-i18n="export.format">Format</span>
+                      <select id="batchFormat">
+                        <option value="png">PNG</option>
+                        <option value="jpeg">JPG</option>
+                        <option value="webp">WebP</option>
+                      </select>
+                    </label>
+                    <label class="field batch-quality" id="batchQualityWrap" hidden>
+                      <span data-i18n="export.quality">Quality</span>
+                      <div class="batch-quality-row">
+                        <input type="range" id="batchQuality" min="70" max="100" value="92" />
+                        <span class="q-val" id="batchQualityVal">92%</span>
+                      </div>
+                    </label>
+                  </div>
+                  <div class="batch-actions">
+                    <button type="button" class="btn btn-primary btn-lg" id="btnBatchGo" disabled data-i18n="batch.go">Upscale all</button>
+                    <button type="button" class="btn btn-ghost" id="btnBatchCancel" hidden data-i18n="batch.cancel">Cancel</button>
+                  </div>
+                  <div class="batch-progress" id="batchProgress" hidden>
+                    <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="batchFill" style="width:0%"></div></div>
+                    <div class="batch-progress-row">
+                      <span id="batchProgressText"></span>
+                      <button type="button" class="btn btn-primary" id="btnBatchZip" hidden>Download ZIP</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul class="batch-list" id="batchList" aria-live="polite"></ul>
+            </div>
+          </div>
+
         </div>
       </div>
       <div class="engine-line"><span class="dot" id="engineDot"></span><span id="engineText">AI engine idle — loads on first upscale (2.4 MB on WebGPU / 4.9 MB on CPU, cached after)</span></div>
@@ -426,6 +537,7 @@
         <details class="faq-item" data-faq-q="6"><summary><span class="faq-q-text">Which AI model does it use, and what licence?</span></summary><div class="faq-a"><p>Real-ESRGAN general-x4v3 by Xintao Wang (BSD-3-Clause), converted to ONNX and run with onnxruntime-web (MIT). Both allow commercial use. The weights are identical to the official Real-ESRGAN release.</p></div></details>
         <details class="faq-item" data-faq-q="7"><summary><span class="faq-q-text">Does it work offline?</span></summary><div class="faq-a"><p>After the first run, the model and runtime are stored in your browser cache, so returning visits start fast. A full offline PWA mode is planned for Pro.</p></div></details>
         <details class="faq-item" data-faq-q="8"><summary><span class="faq-q-text">Will it work on my phone?</span></summary><div class="faq-a"><p>Yes, in a modern mobile browser — but phones have less memory and usually no WebGPU yet, so small images (up to about 1 megapixel) work best. Desktop Chrome or Edge with WebGPU is fastest.</p></div></details>
+        <details class="faq-item" data-faq-q="13"><summary><span class="faq-q-text">What is UpscaleNest Pro and how much does it cost?</span></summary><div class="faq-a"><p>UpscaleNest Pro is an optional one-time $9 lifetime license. It adds batch upscaling of up to 30 images with one ZIP download, batch format conversion (PNG, JPG or WebP) and a custom output-size preset. The free single-image upscaler stays free and unlimited. After buying on Gumroad you receive a license key by email and on your receipt; open the Pro section and paste it to unlock Pro in that browser.</p></div></details>
       </div>
       <div style="text-align:center;margin-top:24px">
         <a class="btn btn-ghost btn-lg" href="faq.html" data-i18n="faq.more">Read the full FAQ</a>
@@ -433,29 +545,73 @@
     </div>
   </section>
 
-  <!-- Pro (planned) -->
+  <!-- Pro -->
   <section class="section section-alt" id="pro">
     <div class="container">
-      <div class="pro-box">
-        <div>
-          <span class="kicker" data-i18n="pro.kicker">Pro</span>
-          <h3 data-i18n="pro.h2">UpscaleNest Pro — $9 one-time</h3>
-          <div class="pro-price"><span class="pro-price-num">$9</span><span class="pro-price-sub" data-i18n="pro.price_sub">one-time · planned, not on sale yet</span></div>
-          <p data-i18n="pro.p">For power users who work with many images. Paid features are planned for a later release — the free upscaler stays free and unlimited.</p>
-          <div class="pro-cta-row">
-            <span class="soon-badge"><span data-i18n="pro.soon">Coming soon · Planned</span></span>
-            <button type="button" class="btn btn-ghost" disabled data-i18n="pro.cta">Planned — not yet available</button>
-          </div>
-          <p class="fineprint" data-i18n="pro.note">No payment is taken today. The free tool will stay free: unlimited 2×/4×, no watermark.</p>
+      <div class="section-head">
+        <span class="kicker">Pro · $9 one-time · Lifetime license</span>
+        <h2 data-i18n="pro.h2">UpscaleNest Pro — batch upscale &amp; ZIP</h2>
+        <p data-i18n="pro.p">For power users who work with many images. The free single-image upscaler stays free and unlimited.</p>
+      </div>
+      <div class="pro-grid">
+        <div class="pro-card">
+          <span class="soon soon-live" data-i18n="pro.included">Included</span>
+          <h3 data-i18n="pro.card1.t">Batch upscale + ZIP</h3>
+          <p data-i18n="pro.card1.p">Drop up to 30 PNG, JPG or WebP images, upscale them one after another on your device and download every result in one ZIP.</p>
         </div>
-        <div>
-          <ul class="pro-list">
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f1">Batch upscaling with ZIP download — up to 30 images in one queue</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f2">Highest-quality Real-ESRGAN x4plus model and 8× output</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f3">Large-input multi-tile engine and before/after batch export</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="pro.f4">Offline PWA pack and priority access to new models</span></li>
-          </ul>
+        <div class="pro-card">
+          <span class="soon soon-live" data-i18n="pro.included">Included</span>
+          <h3 data-i18n="pro.card2.t">Custom output size</h3>
+          <p data-i18n="pro.card2.p">Pick 2× or 4×, or set any long side up to 8192 px for a batch — the 4× model result is resampled to your exact target.</p>
         </div>
+        <div class="pro-card">
+          <span class="soon soon-live" data-i18n="pro.included">Included</span>
+          <h3 data-i18n="pro.card3.t">Batch format conversion</h3>
+          <p data-i18n="pro.card3.p">Export every image in the batch as PNG, JPG or WebP with a quality slider — transparency is kept in PNG and WebP.</p>
+        </div>
+      </div>
+      <div class="pro-buy" id="proBuy">
+        <div class="pro-price">
+          <div class="pro-price-num">$9 <small data-i18n="pro.one_time">one-time</small></div>
+          <div class="pro-price-sub" data-i18n="pro.price_sub">one-time · lifetime license · every device you use</div>
+        </div>
+        <div class="pro-buy-actions">
+          <a class="btn btn-primary btn-lg" id="proBuyBtn" href="https://2chil.gumroad.com/l/upscalenest-pro" target="_blank" rel="noopener" data-pro-buy="section" data-i18n="pro.buy">Buy UpscaleNest Pro — $9</a>
+          <button type="button" class="btn btn-ghost btn-lg" id="proActivateBtn" data-open-pro>Already bought? Activate license</button>
+        </div>
+        <div class="pro-state" id="proState">
+          <span class="pro-state-dot" aria-hidden="true"></span><span id="proStateText">Pro is not active on this browser yet.</span>
+        </div>
+      </div>
+      <p class="pro-fineprint" data-i18n="pro.fineprint">Checkout is handled securely by Gumroad (card, PayPal and local methods; VAT may apply). License keys are verified with Gumroad’s license API — your images are never sent anywhere. The free single-image upscaler stays free forever.</p>
+    </div>
+  </section>
+
+  <!-- Guides -->
+  <section class="section" id="guides">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker" data-i18n="guides.kicker">Free guides</span>
+        <h2 data-i18n="guides.h2">Upscale images for every job</h2>
+        <p data-i18n="guides.p">Task-specific tips — every guide uses the same free on-device upscaler.</p>
+      </div>
+      <div class="grid-3">
+        <a class="card guide-card" href="upscale-image-free.html">
+          <h3 data-i18n="guide1.t">Upscale an image free</h3>
+          <p data-i18n="guide1.p">How to enlarge a photo 2× or 4× free, with no sign-up, no watermark and no upload.</p>
+        </a>
+        <a class="card guide-card" href="increase-image-resolution-local.html">
+          <h3 data-i18n="guide2.t">Increase image resolution locally</h3>
+          <p data-i18n="guide2.p">Why local AI beats resizing, what 2× and 4× really change, and the 24 MP limit.</p>
+        </a>
+        <a class="card guide-card" href="ai-photo-enhancer-no-upload.html">
+          <h3 data-i18n="guide3.t">AI photo enhancer without upload</h3>
+          <p data-i18n="guide3.p">Make old, blurry or compressed photos sharper — privately, inside your browser.</p>
+        </a>
+        <a class="card guide-card" href="upscale-anime-illustration.html">
+          <h3 data-i18n="guide4.t">Upscale anime &amp; illustration</h3>
+          <p data-i18n="guide4.p">How Real-ESRGAN handles line art and flat colours, and when 4× is worth it.</p>
+        </a>
       </div>
     </div>
   </section>
@@ -491,6 +647,11 @@
           <a href="faq.html" data-i18n="footer.faq">FAQ</a>
           <a href="about.html" data-i18n="footer.about">About</a>
           <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+          <h4 style="margin-top:14px" data-i18n="footer.guides">Guides</h4>
+          <a href="upscale-image-free.html" data-i18n="guide1.link">Upscale image free</a>
+          <a href="increase-image-resolution-local.html" data-i18n="guide2.link">Increase image resolution locally</a>
+          <a href="ai-photo-enhancer-no-upload.html" data-i18n="guide3.link">AI photo enhancer — no upload</a>
+          <a href="upscale-anime-illustration.html" data-i18n="guide4.link">Upscale anime &amp; illustration</a>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer.legal">Legal</h4>
@@ -518,7 +679,42 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- ===== PRO ACTIVATION MODAL ===== -->
+<div class="modal-backdrop" id="proModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
+    <button type="button" class="modal-close" id="btnProClose" aria-label="Close">×</button>
+    <span class="pill pill-pro">Pro</span>
+    <h2 id="proModalTitle" data-i18n="modal.title">Unlock UpscaleNest Pro — $9 lifetime</h2>
+    <p class="modal-lead" data-i18n="modal.lead">One-time payment. One license key works on every browser and device you use.</p>
+    <ul class="modal-features">
+      <li data-i18n="modal.f1">Batch upscale — up to 30 images per run + one ZIP download</li>
+      <li data-i18n="modal.f2">Custom output size — 2×, 4× or any long side up to 8192 px</li>
+      <li data-i18n="modal.f3">Batch format conversion — PNG, JPG or WebP with a quality slider</li>
+      <li data-i18n="modal.f4">The free single-image upscaler stays free forever</li>
+    </ul>
+    <div class="modal-buy-row">
+      <a class="btn btn-primary btn-lg" id="modalBuyBtn" href="https://2chil.gumroad.com/l/upscalenest-pro" target="_blank" rel="noopener" data-pro-buy="modal" data-i18n="modal.buy">Buy on Gumroad — $9</a>
+      <span class="modal-buy-note" data-i18n="modal.buy_note">Opens Gumroad checkout in a new tab. Your key appears on the receipt and by email.</span>
+    </div>
+    <div class="modal-divider"><span data-i18n="modal.divider">Already bought? Activate your license</span></div>
+    <div class="modal-activate" id="modalActivate">
+      <label class="field">
+        <span data-i18n="modal.label">License key</span>
+        <input type="text" id="licenseKeyInput" data-i18n-placeholder="modal.placeholder" placeholder="Paste your Gumroad license key" autocomplete="off" spellcheck="false" />
+      </label>
+      <button type="button" class="btn btn-primary" id="btnActivate" data-i18n="modal.activate">Activate license</button>
+    </div>
+    <p class="license-status" id="licenseStatus" role="status" aria-live="polite"></p>
+    <div class="modal-active" id="modalActive" hidden>
+      <p><strong data-i18n="modal.active">Pro is active on this browser.</strong></p>
+      <p class="modal-active-key" id="modalActiveKey"></p>
+      <button type="button" class="btn btn-ghost" id="btnDeactivate" data-i18n="modal.deactivate">Deactivate this browser</button>
+    </div>
+  </div>
+</div>
+
 <script src="assets/i18n.js" defer></script>
 <script type="module" src="assets/app.js"></script>
+<script src="assets/consent.js" defer></script>
 </body>
 </html>
