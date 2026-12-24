@@ -34,8 +34,8 @@ page, the ONNX Runtime library (jsDelivr) and the 2.4 MB (WebGPU) or 4.9 MB (CPU
   Images, pixels, filenames, license keys and emails are never sent to Analytics.
 - **Pages:** `index.html`, `faq.html`, `about.html`, `privacy.html`, `404.html`, 4 long-tail
   guides (`upscale-image-free.html`, `increase-image-resolution-local.html`,
-  `ai-photo-enhancer-no-upload.html`, `upscale-anime-illustration.html`), `robots.txt`,
-  `sitemap.xml` (8 URLs), `THIRD_PARTY_LICENSES.md`.
+  `ai-photo-enhancer-no-upload.html`, `upscale-anime-illustration.html`, `letsenhance-alternative.html`),
+  `robots.txt`, `sitemap.xml` (9 URLs), `THIRD_PARTY_LICENSES.md`.
 
 ## Limits (intentional and honest)
 
@@ -50,7 +50,7 @@ site/
   index.html              landing page + tool (single + Pro batch tabs, Pro section, guides)
   faq.html about.html privacy.html 404.html
   upscale-image-free.html increase-image-resolution-local.html
-  ai-photo-enhancer-no-upload.html upscale-anime-illustration.html
+  ai-photo-enhancer-no-upload.html upscale-anime-illustration.html letsenhance-alternative.html
   robots.txt sitemap.xml THIRD_PARTY_LICENSES.md README.md  .nojekyll  CNAME
   assets/
     app.js                tool logic (ORT bootstrap, tiling, inference, compare, export), Pro license, batch + ZIP

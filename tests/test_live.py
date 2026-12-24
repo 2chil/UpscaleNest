@@ -199,6 +199,7 @@ def main():
             "increase-image-resolution-local.html": ("Increase Image Resolution Locally", "Increase image resolution locally"),
             "ai-photo-enhancer-no-upload.html": ("AI Photo Enhancer — No Upload", "AI photo enhancer — no upload"),
             "upscale-anime-illustration.html": ("Upscale Anime & Illustration", "Upscale anime & illustration"),
+            "letsenhance-alternative.html": ("Let's Enhance Alternative", "A free Let's Enhance alternative"),
         }
         for path_, (title_part, h1_part) in guides.items():
             r_g = pg.goto(BASE + path_, wait_until="domcontentloaded")
@@ -214,8 +215,9 @@ def main():
         locs = [e.text for e in ET.fromstring(r.text()).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
         expected = [BASE, BASE + "upscale-image-free.html", BASE + "increase-image-resolution-local.html",
                     BASE + "ai-photo-enhancer-no-upload.html", BASE + "upscale-anime-illustration.html",
+                    BASE + "letsenhance-alternative.html",
                     BASE + "faq.html", BASE + "about.html", BASE + "privacy.html"]
-        chk.ok("live sitemap.xml has 8 URLs on upscalenest.runlocaltools.com/", locs == expected, str(locs))
+        chk.ok("live sitemap.xml has 9 URLs on upscalenest.runlocaltools.com/", locs == expected, str(locs))
         r = pg.request.get(BASE + "THIRD_PARTY_LICENSES.md")
         chk.ok("live THIRD_PARTY_LICENSES.md available", r.status == 200 and "BSD 3-Clause" in r.text())
         r = pg.request.get(BASE + "assets/consent.js")

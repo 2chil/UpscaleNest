@@ -571,6 +571,7 @@ def main():
             "increase-image-resolution-local.html": ("Increase Image Resolution Locally", "Increase image resolution locally"),
             "ai-photo-enhancer-no-upload.html": ("AI Photo Enhancer — No Upload", "AI photo enhancer — no upload"),
             "upscale-anime-illustration.html": ("Upscale Anime & Illustration", "Upscale anime & illustration"),
+            "letsenhance-alternative.html": ("Let's Enhance Alternative", "A free Let's Enhance alternative"),
         }
         for path_, (title_part, h1_part) in guides.items():
             pg.goto(f"{base}/{path_}", wait_until="domcontentloaded")
@@ -603,9 +604,10 @@ def main():
                          "https://upscalenest.runlocaltools.com/increase-image-resolution-local.html",
                          "https://upscalenest.runlocaltools.com/ai-photo-enhancer-no-upload.html",
                          "https://upscalenest.runlocaltools.com/upscale-anime-illustration.html",
+                         "https://upscalenest.runlocaltools.com/letsenhance-alternative.html",
                          "https://upscalenest.runlocaltools.com/faq.html", "https://upscalenest.runlocaltools.com/about.html",
                          "https://upscalenest.runlocaltools.com/privacy.html"]
-        chk.ok("sitemap.xml lists all 8 public pages (home + 4 guides + 3 docs)", locs == expected_locs, str(locs))
+        chk.ok("sitemap.xml lists all 9 public pages (home + 5 guides + 3 docs)", locs == expected_locs, str(locs))
         lic = pg.request.get(f"{base}/THIRD_PARTY_LICENSES.md").text()
         chk.ok("THIRD_PARTY_LICENSES.md has BSD-3, MIT, checksums and links",
                "BSD 3-Clause" in lic and "MIT License" in lic and "19e86172c2f4345a40ac5b3467bcaa6702623d24f3defdf9feceb7a070f28288" in lic
