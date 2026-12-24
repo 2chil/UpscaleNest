@@ -589,7 +589,7 @@ def main():
             chk.ok(f"{path_} FAQPage 5 Q&A + Pro $9 offer + CTA back to index",
                    len(gfaq["mainEntity"]) == 5
                    and any(o.get("price") == "9" and o.get("url") == GUMROAD_PRODUCT_URL for o in gapp["offers"])
-                   and pg.eval_on_selector_all('a[href="index.html#tool"]', "e => e.length") >= 2)
+                   and pg.eval_on_selector_all('a[href="/#tool"]', "e => e.length") >= 2)
             chk.ok(f"{path_} footer links RunLocalTools hub + sister tool SnipBG",
                    pg.eval_on_selector_all('.site-footer a[href="https://runlocaltools.com/"]', "e => e.length") == 1
                    and pg.eval_on_selector_all('.site-footer a[href*="snipbg.runlocaltools.com"]', "e => e.length") == 1)
