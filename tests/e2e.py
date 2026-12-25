@@ -76,7 +76,7 @@ def main():
         wait_panel(pg, "Idle")
 
         chk.ok("title is the English landing title",
-               pg.title() == "UpscaleNest — Free AI Image Upscaler, 100% in Your Browser (No Upload)", pg.title())
+               pg.title() == "UpscaleNest — Free AI Image Upscaler in Browser (No Upload)", pg.title())
         chk.ok("html lang is en", pg.evaluate("document.documentElement.lang") == "en")
         h1 = pg.inner_text("h1")
         chk.ok("h1 carries the three headline parts",

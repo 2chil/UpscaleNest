@@ -17,7 +17,7 @@
   const STR = {
     /* ============================== English ============================== */
     en: {
-      'title.index': 'UpscaleNest — Free AI Image Upscaler, 100% in Your Browser (No Upload)',
+      'title.index': 'UpscaleNest — Free AI Image Upscaler in Browser (No Upload)',
       'title.faq': 'FAQ — UpscaleNest Free Local AI Image Upscaler',
       'title.about': 'About — UpscaleNest',
       'title.privacy': 'Privacy Policy — UpscaleNest',

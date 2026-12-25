@@ -59,7 +59,7 @@ def main():
         resp = pg.goto(BASE, wait_until="domcontentloaded")
         wait_panel(pg, "Idle")
         chk.ok("live homepage returns HTTP 200", resp is not None and resp.status == 200, str(resp.status if resp else None))
-        chk.ok("live title & h1", pg.title() == "UpscaleNest — Free AI Image Upscaler, 100% in Your Browser (No Upload)"
+        chk.ok("live title & h1", pg.title() == "UpscaleNest — Free AI Image Upscaler in Browser (No Upload)"
                and "Upscale blurry images" in pg.inner_text("h1"), pg.title())
         chk.ok("live html lang=en and 5-language selector",
                pg.evaluate("document.documentElement.lang") == "en"
